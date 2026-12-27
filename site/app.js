@@ -1,7 +1,7 @@
 'use strict';
 const $ = s => document.querySelector(s), app = $('#app'), player = $('#player');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const KEY = 'unfurl.v1', fresh = () => ({ name: '', log: [], favs: [], mine: [], skip: [], goal: 4, sound: true, voice: false, buzz: true, scale: 1, gap: 6, remind: '20:00' });
+const KEY = 'unfurl.v1', fresh = () => ({ name: '', log: [], favs: [], mine: [], skip: [], why: {}, alts: {}, goal: 4, sound: true, voice: false, buzz: true, scale: 1, gap: 6, remind: '20:00' });
 let S = fresh();
 try { S = Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { toast('This browser is not letting me save.'); } }
@@ -15,14 +15,17 @@ const shift = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
 
 const all = () => [...ROUTINES, ...S.mine];
 const find = id => all().find(r => r.id === id);
-// A stand-in for a stretch: works the same area, same position if possible, not already used.
-function standIn(s, used) {
-  const l = STRETCHES.filter(x => x.id !== s.id && !S.skip.includes(x.id) && !used.includes(x.id) && x.area.some(a => s.area.includes(a)));
-  return l.find(x => x.pos === s.pos && x.area[0] === s.area[0]) || l.find(x => x.pos === s.pos) || l[0];
+// Alternatives work the same area. If she can't do a stretch, leave out others that ask the same of the body.
+const asks = id => (ASKS[id] || '').split(' ').filter(Boolean);
+function options(s, used = [], strict = S.why[s.id] === 'cant') {
+  const mine = asks(s.id), same = x => asks(x.id).some(a => mine.includes(a));
+  const score = x => (x.area[0] === s.area[0] ? 3 : 0) + x.area.filter(a => s.area.includes(a)).length + (x.pos === s.pos ? 1 : 0) - (same(x) ? 1 : 0);
+  return STRETCHES.filter(x => x.id !== s.id && !S.skip.includes(x.id) && !used.includes(x.id) && x.area.some(a => s.area.includes(a)) && !(strict && same(x))).sort((a, b) => score(b) - score(a));
 }
+function standIn(s, used) { const c = byId[S.alts[s.id]]; return c && !S.skip.includes(c.id) && !used.includes(c.id) ? c : options(s, used)[0]; }
 function parts(r) {
   const l = r.items.map(i => { const [id, s] = i.split(':'); return { s: byId[id], secs: +s }; }).filter(x => x.s), used = l.map(x => x.s.id);
-  return l.map(x => { if (!S.skip.includes(x.s.id)) return x; const s = standIn(x.s, used); if (s) used.push(s.id); return s && { s, secs: x.secs }; }).filter(Boolean);
+  return l.map(x => { if (!S.skip.includes(x.s.id)) return x; const s = standIn(x.s, used); if (s) used.push(s.id); return s && { s, secs: x.secs, was: x.s }; }).filter(Boolean);
 }
 const secsOf = r => parts(r).reduce((t, p) => t + (Math.round(p.secs * S.scale) + S.gap) * (p.s.sides ? 2 : 1), 0);
 const mins = r => Math.max(1, Math.round(secsOf(r) / 60)) + ' min';
@@ -37,31 +40,33 @@ function weekStrip() {
 }
 const cover = (r, c) => figure(parts(r)[Math.min(2, parts(r).length - 1)]?.s.id || 'rest', 0, c);
 const tile = r => `<a class="tile tone ${r.tone}" href="#routine-${r.id}" style="text-decoration:none">${cover(r)}<b>${esc(r.name)}</b><span>${mins(r)}</span></a>`;
-const row = (s, extra = '') => `<a class="row" href="#stretch-${s.id}" style="text-decoration:none;color:inherit">${figure(s.id)}<div><b>${s.name}</b><span>${extra || (S.skip.includes(s.id) ? 'Left out. ' : '') + s.area.map(a => AREAS[a]).join(', ')}</span></div></a>`;
+const row = (s, extra = '') => `<a class="row" href="#stretch-${s.id}" style="text-decoration:none;color:inherit">${figure(s.id)}<div><b>${s.name}</b><span>${extra ||  s.area.map(a => AREAS[a]).join(', ')}</span></div></a>`;
 const head = (title, right = '') => `<div class="top"><button class="icon" data-act="back" aria-label="Back">${ic('back')}</button><span>${right}</span></div>${title ? `<h1>${title}</h1>` : ''}`;
 let filter = 'all', area = 'all', query = '', draft = null, installEvt = null;
 
 const V = {
   today() {
     const h = new Date().getHours(), when = h < 11 && h >= 4 ? 'morning' : h >= 19 || h < 4 ? 'evening' : 'day';
-    const pool = ROUTINES.filter(r => r.when === when), n = Math.floor(Date.now() / 864e5), pick = pool[n % pool.length];
+    const pool = ROUTINES.filter(r => r.when === when && !r.gentle), n = Math.floor(Date.now() / 864e5), pick = pool[n % pool.length];
     const hi = when === 'morning' ? 'Good morning' : when === 'evening' ? 'Good evening' : 'Hello', w = weekCount(), left = S.goal - w;
-    const favs = all().filter(r => S.favs.includes(r.id) && r !== pick), more = (favs.length ? favs : ROUTINES.filter(r => r !== pick && r.id !== 'full-unfurl')).slice(0, 4);
+    const soft = ROUTINES.filter(r => r.gentle && r.when === when), easy = soft[n % soft.length], favs = all().filter(r => S.favs.includes(r.id) && r !== pick), more = (favs.length ? favs : ROUTINES.filter(r => r !== pick && !r.gentle)).slice(0, 4);
     return `<div class="top"><span class="soft">${left > 0 ? `${left} more ${left === 1 ? 'day' : 'days'} to reach this week's goal` : 'Weekly goal reached'}</span><a class="icon" href="#options" aria-label="Options" style="color:inherit">${ic('gear')}</a></div>
       <h1>${hi}${S.name ? ', ' + esc(S.name) : ''}</h1>${weekStrip()}
       <button class="hero tone ${pick.tone}" data-act="play" data-id="${pick.id}">${cover(pick, 'crop')}<b>${pick.name}</b><span>${pick.note}. ${mins(pick)}.</span><span class="go">Start</span></button>
+      <a class="row" href="#routine-${easy.id}" style="text-decoration:none;color:inherit">${cover(easy)}<div><b>Stiff or tired today?</b><span>Try ${easy.name}, ${mins(easy)}, gentle</span></div></a>
+      <a class="row" href="#moves" style="text-decoration:none;color:inherit"><div><b>My movements</b><span>${S.skip.length ? `${S.skip.length} swapped for something else` : 'Mark anything you can\'t do or don\'t like'}</span></div></a>
       ${installEvt ? '<p style="margin-top:16px"><button class="btn alt" data-act="install">Put Unfurl on my home screen</button></p>' : ''}
       <h2>${favs.length ? 'Your favourites' : 'Or try'}</h2><div class="grid">${more.map(tile).join('')}</div>`;
   },
   routines() {
-    const f = { all: () => true, short: r => secsOf(r) < 420, mid: r => secsOf(r) >= 420 && secsOf(r) < 900, long: r => secsOf(r) >= 900, favs: r => S.favs.includes(r.id), mine: r => S.mine.includes(r) };
+    const f = { all: () => true, short: r => secsOf(r) < 420, mid: r => secsOf(r) >= 420 && secsOf(r) < 900, long: r => secsOf(r) >= 900, gentle: r => r.gentle, favs: r => S.favs.includes(r.id), mine: r => S.mine.includes(r) };
     const list = all().filter(f[filter]);
-    return `<h1>Routines</h1><div class="chips">${[['all', 'All'], ['short', '5 min'], ['mid', '10 min'], ['long', '20 min'], ['favs', 'Favourites'], ['mine', 'Made by me']].map(([k, n]) => `<button class="chip" data-act="filter" data-id="${k}" aria-pressed="${k === filter}">${n}</button>`).join('')}</div>
+    return `<h1>Routines</h1><div class="chips">${[['all', 'All'], ['short', '5 min'], ['mid', '10 min'], ['long', '20 min'], ['gentle', 'Gentle'], ['favs', 'Favourites'], ['mine', 'Made by me']].map(([k, n]) => `<button class="chip" data-act="filter" data-id="${k}" aria-pressed="${k === filter}">${n}</button>`).join('')}</div>
       <div class="grid">${list.map(tile).join('')}</div>${list.length ? '' : `<p class="soft">${filter === 'favs' ? 'Tap the heart on any routine to keep it here.' : 'Nothing here yet. Build your own below.'}</p>`}
       <p style="margin-top:20px"><a class="btn alt" href="#build-new">Build my own routine</a></p>`;
   },
   stretches() {
-    return `<h1>Stretches</h1><input type="search" id="q" placeholder="Search by name or body part" aria-label="Search stretches" value="${esc(query)}"><div class="chips">${[['all', 'All'], ...Object.entries(AREAS)].map(([k, n]) => `<button class="chip" data-act="area" data-id="${k}" aria-pressed="${k === area}">${n}</button>`).join('')}</div><div id="list">${listStretches()}</div>`;
+    return `<h1>Stretches</h1><p style="margin-bottom:14px"><a class="btn alt" href="#moves">Choose what suits me</a></p><input type="search" id="q" placeholder="Search by name or body part" aria-label="Search stretches" value="${esc(query)}"><div class="chips">${[['all', 'All'], ...Object.entries(AREAS)].map(([k, n]) => `<button class="chip" data-act="area" data-id="${k}" aria-pressed="${k === area}">${n}</button>`).join('')}</div><div id="list">${listStretches()}</div>`;
   },
   progress() {
     const now = new Date(), first = new Date(now.getFullYear(), now.getMonth(), 1), k = days(), pad = (first.getDay() + 6) % 7, len = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
@@ -76,20 +81,24 @@ const V = {
     return head('', `<button class="icon fav" data-act="fav" data-id="${id}" aria-pressed="${fav}" aria-label="Favourite">${ic('heart')}</button>`)
       + `<div class="stage tone ${r.tone}">${cover(r, 'crop')}</div><h1 style="margin-top:16px">${esc(r.name)}</h1><p class="soft">${esc(r.note)}. ${mins(r)}, ${parts(r).length} stretches.</p>
       <p style="margin:14px 0"><button class="btn" data-act="play" data-id="${id}">Start</button></p>
-      ${parts(r).map(p => row(p.s, `${Math.round(p.secs * S.scale)} seconds${p.s.sides ? ' each side' : ''}`)).join('')}
+      ${parts(r).map(p => row(p.s, `${Math.round(p.secs * S.scale)} seconds${p.s.sides ? ' each side' : ''}${p.was ? `. In place of ${p.was.name}` : ''}`)).join('')}
       <p style="margin-top:20px"><a class="btn alt" href="#build-${id}">${mine ? 'Edit this routine' : 'Make my own version'}</a>${mine ? `<button class="btn alt" data-act="del" data-id="${id}">Delete this routine</button>` : ''}</p>`;
   },
   stretch(id) {
     const s = byId[id]; if (!s) return V.stretches();
     return head('') + `<div class="stage tone leaf">${figure(id, 0, 'crop')}</div><h1 style="margin-top:16px">${s.name}</h1><p class="soft">${s.pos}. ${s.area.map(a => AREAS[a]).join(', ')}.${s.prop ? ` You need: ${s.prop.toLowerCase()}.` : ''}</p>
-      <ol>${s.do.map(d => `<li>${d}</li>`).join('')}</ol><p><b>Where you feel it:</b> ${s.feel}.</p><p><b>Make it easier:</b> ${s.easy}</p><p style="margin-top:18px"><button class="btn" data-act="one" data-id="${id}">Do this one now</button><button class="btn alt" data-act="skipit" data-id="${id}">${S.skip.includes(id) ? 'Put it back in my routines' : 'Leave this out of my routines'}</button></p><p class="soft">${S.skip.includes(id) ? 'Routines use a similar stretch in its place.' : 'If it does not suit you, leave it out and routines will use a similar one.'}</p>`;
+      <ol>${s.do.map(d => `<li>${d}</li>`).join('')}</ol><p><b>Where you feel it:</b> ${s.feel}.</p><p><b>Make it easier:</b> ${s.easy}</p><p style="margin-top:18px"><button class="btn" data-act="one" data-id="${id}">Do this one now</button></p><h2>Does it suit you?</h2>${suit(id)}`;
+  },
+  moves() {
+    return head('My movements') + `<p class="soft">Mark anything you can't do or don't like. Every routine will use the alternative you choose.</p>`
+      + Object.entries(AREAS).map(([k, n]) => `<h2>${n}</h2>` + STRETCHES.filter(s => s.area[0] === k).map(s => `<div class="move"><a class="row" href="#stretch-${s.id}" style="text-decoration:none;color:inherit">${figure(s.id)}<div><b>${s.name}</b><span>${s.pos}</span></div></a>${suit(s.id)}</div>`).join('')).join('');
   },
   build(id) {
     if (!draft || draft.src !== id) { const r = find(id), mine = S.mine.includes(r); draft = { src: id, id: mine ? id : '', name: r ? (mine ? r.name : r.name + ', my way') : '', items: r ? [...r.items] : [] }; }
     return head(draft.id ? 'Edit routine' : 'Build a routine') + `<label for="bn">Name</label><input type="text" id="bn" maxlength="40" value="${esc(draft.name)}" placeholder="For example, Sunday slow">
       <p class="soft">${draft.items.length ? `About ${mins(draft)}. Seconds are for each side.` : 'Add a few stretches to begin.'}</p>
       ${draft.items.map((it, i) => { const [sid, sec] = it.split(':'), s = byId[sid]; return `<div class="row edit">${figure(sid)}<div><b>${s.name}</b>${s.sides ? '<span>Both sides</span>' : ''}</div><div><span class="step"><button data-act="less" data-i="${i}" aria-label="Less time">−</button><output>${sec}s</output><button data-act="plus" data-i="${i}" aria-label="More time">+</button></span><span class="step"><button class="icon" data-act="mup" data-i="${i}" aria-label="Move up" ${i ? '' : 'disabled'}>${ic('up')}</button><button class="icon" data-act="mdown" data-i="${i}" aria-label="Move down" ${i < draft.items.length - 1 ? '' : 'disabled'}>${ic('down')}</button><button class="icon" data-act="drop" data-i="${i}" aria-label="Remove ${s.name}">${ic('x')}</button></span></div></div>`; }).join('')}
-      <p style="margin:18px 0"><label for="addsel">Add a stretch</label><select id="addsel"><option value="">Choose one</option>${Object.entries(AREAS).map(([k, n]) => `<optgroup label="${n}">${STRETCHES.filter(s => s.area[0] === k).map(s => `<option value="${s.id}">${s.name}</option>`).join('')}</optgroup>`).join('')}</select></p>
+      <p style="margin:18px 0"><label for="addsel">Add a stretch</label><select id="addsel"><option value="">Choose one</option>${Object.entries(AREAS).map(([k, n]) => `<optgroup label="${n}">${STRETCHES.filter(s => s.area[0] === k && !S.skip.includes(s.id)).map(s => `<option value="${s.id}">${s.name}</option>`).join('')}</optgroup>`).join('')}</select></p>
       <button class="btn" data-act="savedraft">Save routine</button>`;
   },
   options() {
@@ -104,6 +113,14 @@ const V = {
       <h2>Stretch kindly</h2><p>Move slowly, never bounce, and stop at mild tension. If something hurts, tingles or feels wrong, come out of it. If you are pregnant, injured or have ever had surgery, check with a doctor or physio first.</p>`;
   },
 };
+const pickRow = (list, act, id, cur) => `<div class="alts">${list.map(x => `<button data-act="${act}" data-id="${x.id}" data-i="${id}" aria-pressed="${x.id === cur}">${figure(x.id)}<b>${x.name}</b><span>${x.pos}</span></button>`).join('')}</div>`;
+function suit(id) {
+  const out = S.skip.includes(id), w = out ? S.why[id] || 'dislike' : 'ok', s = byId[id];
+  let h = `<div class="suit" role="group" aria-label="${esc(s.name)}">${[['ok', 'Fine'], ['dislike', "Don't like"], ['cant', "Can't do"]].map(([k, n]) => `<button data-act="suit" data-id="${id}" data-i="${k}" aria-pressed="${k === w}">${n}</button>`).join('')}</div>`;
+  if (out) { const l = options(s).slice(0, 4), c = standIn(s, []); if (c && !l.includes(c)) l[l.length < 4 ? l.length : 3] = c;
+    h += l.length ? `<p class="soft">Use this instead:</p>${pickRow(l, 'alt', id, c?.id)}` : '<p class="soft">Nothing similar is left, so routines will skip it.</p>'; }
+  return h;
+}
 function gcal() {
   const [h, m] = (S.remind || '20:00').split(':').map(Number), a = new Date(); a.setHours(h, m, 0, 0); const b = new Date(+a + 6e5);
   const f = d => dayKey(d).replace(/-/g, '') + 'T' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0') + '00';
@@ -118,7 +135,7 @@ function render(keep) {
   const m = location.hash.slice(1).match(/^(\w+)(?:-(.+))?$/) || [], name = V[m[1]] ? m[1] : 'today';
   if (name !== 'build') draft = null;
   app.innerHTML = V[name](m[2]);
-  const cur = { routine: 'routines', build: 'routines', stretch: 'stretches', options: 'today' }[name] || name;
+  const cur = { routine: 'routines', build: 'routines', stretch: 'stretches', moves: 'stretches', options: 'today' }[name] || name;
   $('#nav').innerHTML = TABS.map(([k, n, i]) => `<a href="#${k}" ${k === cur ? 'aria-current="page"' : ''}>${ic(i)}${n}</a>`).join('');
   if (!keep) scrollTo(0, 0);
 }
@@ -190,11 +207,23 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && G &
 const A = {
   back: () => history.length > 1 ? history.back() : location.hash = 'today',
   play: id => start(find(id)), one: id => start({ name: byId[id].name, tone: 'leaf', items: [`${id}:${byId[id].secs}`] }),
-  skipit: id => { S.skip = S.skip.includes(id) ? S.skip.filter(x => x !== id) : [...S.skip, id]; save(); render(1); },
+  suit: (id, w) => {
+    S.skip = S.skip.filter(x => x !== id); delete S.why[id];
+    if (w === 'ok') delete S.alts[id]; else { S.skip.push(id); S.why[id] = w; if (!options(byId[id]).some(x => x.id === S.alts[id])) delete S.alts[id]; }
+    save(); render(1);
+  },
+  alt: (id, from) => { S.alts[from] = id; save(); render(1); },
   swap: () => {
-    const o = G.steps[G.i], s = standIn(o.s, G.steps.map(x => x.s.id)); if (!s) return toast('No similar stretch left to swap in.');
-    const a = G.i - (o.side === 2 ? 1 : 0); G.steps.splice(a, o.side ? 2 : 1, ...(s.sides ? [1, 2] : [0]).map(side => ({ s, side, secs: o.secs })));
-    G.i = a; G.phase = 'ready'; G.left = S.gap; G.tick = -1; G.last = performance.now(); draw(); announce();
+    const o = G.steps[G.i], l = options(o.s, G.steps.map(x => x.s.id)).slice(0, 4); if (!l.length) return toast('No similar stretch left to swap in.');
+    pause(true);
+    player.innerHTML = `<div class="pl"><h1 style="margin-top:20px">Instead of ${o.s.name}</h1><p style="text-align:center;margin-bottom:14px">Tap one to switch to it.</p>${pickRow(l, 'pick', o.s.id)}<label class="sw" style="border:0;margin:10px 0">Do this every time<input type="checkbox" id="always"></label><button class="btn alt" style="color:#17301f;box-shadow:inset 0 0 0 2px #17301f55" data-act="keep">Keep ${o.s.name}</button></div>`;
+  },
+  keep: () => { G.paused = false; G.last = performance.now(); wake(true); draw(); },
+  pick: (id, from) => {
+    if ($('#always').checked) { if (!S.skip.includes(from)) S.skip.push(from); S.why[from] ??= 'dislike'; S.alts[from] = id; save(); }
+    const o = G.steps[G.i], s = byId[id], a = G.i - (o.side === 2 ? 1 : 0);
+    G.steps.splice(a, o.side ? 2 : 1, ...(s.sides ? [1, 2] : [0]).map(side => ({ s, side, secs: o.secs })));
+    G.i = a; G.phase = 'ready'; G.left = S.gap; G.tick = -1; A.keep(); announce();
   },
   share: () => navigator.share({ text: `I just did my stretches: ${G.r.name}, ${Math.max(1, Math.round(G.done / 60))} min.` }).catch(() => { }),
   quit: () => history.back(), pause: () => pause(!G.paused), skip: () => go(1), prev: () => go(-1),
@@ -211,7 +240,7 @@ const A = {
   copy: async () => { const t = JSON.stringify(S); try { await navigator.clipboard.writeText(t); toast('Copied. Paste it somewhere safe.'); } catch { $('#restore').value = t; $('#restore').select(); toast('Copy the code from the box below.'); } },
   restore: () => { try { const d = JSON.parse($('#restore').value); if (!Array.isArray(d.log) || !Array.isArray(d.mine) || !Array.isArray(d.favs)) throw 0; const base = fresh(), ok = r => /^my\d+$/.test(r.id) && Array.isArray(r.items) && r.items.every(i => /^\w+:\d+$/.test(i) && byId[i.split(':')[0]]);
       for (const k of Object.keys(base)) if (typeof d[k] === typeof base[k]) base[k] = d[k];
-      base.mine = d.mine.filter(ok).map(r => ({ id: r.id, name: String(r.name), note: 'Made by me', tone: 'leaf', items: r.items })); base.log = d.log.filter(l => /^\d{4}-\d\d-\d\d$/.test(l.d) && l.s >= 0).map(l => ({ d: l.d, n: String(l.n), s: +l.s })); base.favs = d.favs.map(String); base.skip = base.skip.map(String); S = base; save(); render(); toast('Restored.'); } catch { toast('That does not look like an Unfurl code.'); } },
+      base.mine = d.mine.filter(ok).map(r => ({ id: r.id, name: String(r.name), note: 'Made by me', tone: 'leaf', items: r.items })); base.log = d.log.filter(l => /^\d{4}-\d\d-\d\d$/.test(l.d) && l.s >= 0).map(l => ({ d: l.d, n: String(l.n), s: +l.s })); base.favs = d.favs.map(String); base.skip = base.skip.map(String).filter(x => byId[x]); base.why = Object.fromEntries(Object.entries(d.why || {}).filter(([k, v]) => byId[k] && ['cant', 'dislike'].includes(v))); base.alts = Object.fromEntries(Object.entries(d.alts || {}).filter(([k, v]) => byId[k] && byId[v])); S = base; save(); render(); toast('Restored.'); } catch { toast('That does not look like an Unfurl code.'); } },
 };
 const editItem = (i, f) => { f(draft.items, +i); render(1); };
 const time = d => (a, i) => { const [id, s] = a[i].split(':'); a[i] = `${id}:${Math.min(300, Math.max(10, +s + d))}`; };
