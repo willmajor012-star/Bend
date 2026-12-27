@@ -1,0 +1,7 @@
+{
+  "name": "unfurl",
+  "private": true,
+  "type": "module",
+  "description": "Libraries for the reminder and backup functions. The app itself in site/ needs none.",
+  "dependencies": { "@netlify/blobs": "11.1.15", "web-push": "3.6.7" }
+}
