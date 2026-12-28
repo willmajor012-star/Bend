@@ -1,7 +1,7 @@
 'use strict';
 const $ = s => document.querySelector(s), app = $('#app'), player = $('#player');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const KEY = 'unfurl.v1', fresh = () => ({ name: '', log: [], favs: [], mine: [], skip: [], why: {}, alts: {}, plan: null, wait: false, tap: false, checks: [], sore: {}, got: [], plansDone: 0, amb: 'off', days: [0, 1, 2, 3, 4, 5, 6], goal: 4, sound: true, voice: false, buzz: true, scale: 1, gap: 6, remind: '20:00' });
+const KEY = 'unfurl.v1', fresh = () => ({ name: '', log: [], favs: [], mine: [], skip: [], why: {}, alts: {}, plan: null, wait: false, tap: false, checks: [], sore: {}, got: [], plansDone: 0, amb: 'off', days: [0, 1, 2, 3, 4, 5, 6], goal: 4, sound: true, voice: false, buzz: true, scale: 1, gap: 6, remind: '20:00', gear: null });
 let S = fresh();
 try { S = Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { toast('This browser is not letting me save.'); } backupSoon(); }
@@ -18,16 +18,20 @@ const find = id => all().find(r => r.id === id);
 // Alternatives work the same area. If she can't do a stretch, leave out others that ask the same of the body.
 const asks = id => (ASKS[id] || '').split(' ').filter(Boolean);
 // Equipment not everyone has to hand: never chosen for her, only offered further down the list
-const gear = s => /roller|ball|step|table/i.test(s.prop || '');
+const has = k => (S.gear || HOUSEHOLD).includes(k);
+const gear = s => s.gear.some(k => !has(k));
+// Once she has said what she owns, movements that need anything else are swapped, like ones she has marked
+const lacks = s => !!S.gear && gear(s);
+const out = s => S.skip.includes(s.id) || lacks(s);
 function options(s, used = [], strict = S.why[s.id] === 'cant') {
   const mine = asks(s.id), same = x => asks(x.id).some(a => mine.includes(a));
   const score = x => (x.area[0] === s.area[0] ? 3 : 0) + x.area.filter(a => s.area.includes(a)).length + (x.pos === s.pos ? 1 : 0) - (same(x) ? 1 : 0) - (gear(x) ? 3 : 0);
-  return STRETCHES.filter(x => x.id !== s.id && !S.skip.includes(x.id) && !used.includes(x.id) && x.area.some(a => s.area.includes(a)) && !(strict && same(x))).sort((a, b) => score(b) - score(a));
+  return STRETCHES.filter(x => x.id !== s.id && !out(x) && !used.includes(x.id) && x.area.some(a => s.area.includes(a)) && !(strict && same(x))).sort((a, b) => score(b) - score(a));
 }
-function standIn(s, used) { const c = byId[S.alts[s.id]]; return c && !S.skip.includes(c.id) && !used.includes(c.id) ? c : options(s, used)[0]; }
+function standIn(s, used) { const c = byId[S.alts[s.id]]; return c && !out(c) && !used.includes(c.id) ? c : options(s, used)[0]; }
 function parts(r) {
   const l = r.items.map(i => { const [id, s] = i.split(':'); return { s: byId[id], secs: +s }; }).filter(x => x.s), used = l.map(x => x.s.id);
-  return l.map(x => { if (!S.skip.includes(x.s.id)) return x; const s = standIn(x.s, used); if (s) used.push(s.id); return s && { s, secs: x.secs, was: x.s }; }).filter(Boolean);
+  return l.map(x => { if (!out(x.s)) return x; const s = standIn(x.s, used); if (s) used.push(s.id); return s && { s, secs: x.secs, was: x.s }; }).filter(Boolean);
 }
 // Holds are measured in seconds, moves in whole repetitions.
 function size(s, raw) { const t = Math.max(5, Math.round(raw * S.scale)); if (!s.tempo) return { secs: t, reps: 0 }; const reps = Math.max(2, Math.round(t / s.tempo)); return { reps, secs: reps * s.tempo }; }
@@ -57,7 +61,7 @@ const row = (s, extra = '') => `<a class="row" href="#stretch-${s.id}" style="te
 const head = (title, right = '') => `<div class="top"><button class="icon" data-act="back" aria-label="Back">${ic('back')}</button><span>${right}</span></div>${title ? `<h1>${title}</h1>` : ''}`;
 // Joins the routines made for that time of day, so the suggestion changes daily
 const MORNING_EVENING = { morning: ['whole-ten', 'move-well', 'stand-taller', 'upper-back'], evening: ['low-back', 'neck-to-tail', 'inner-thigh', 'deep-glutes'] };
-let filter = 'all', area = 'all', query = '', rq = '', kind = '', level = '', pos = '', month = 0, draft = null, installEvt = null;
+let filter = 'all', area = 'all', query = '', rq = '', kind = '', level = '', pos = '', kit = '', month = 0, draft = null, installEvt = null;
 
 const V = {
   today() {
@@ -69,6 +73,7 @@ const V = {
     return `<div class="top"><span class="soft">${left > 0 ? `${left} more ${left === 1 ? 'day' : 'days'} to reach this week's goal` : 'Weekly goal reached'}</span><a class="icon" href="#options" aria-label="Options" style="color:inherit">${ic('gear')}</a></div>
       <h1>${hi}${S.name ? ', ' + esc(S.name) : ''}</h1>${weekStrip()}
       <button class="hero tone ${pick.tone}" data-act="play" data-id="${pick.id}">${cover(pick, 'crop')}<b>${esc(pick.name)}</b><span>${pl ? `${pl.p.name}, session ${pl.n + 1} of ${pl.p.days.length}` : esc(pick.note)}. ${mins(pick)}.</span><span class="go">Start</span></button>
+      ${S.gear ? '' : '<a class="row" href="#gear" style="text-decoration:none;color:inherit"><div><b>What equipment have you got?</b><span>So every session only uses things you own</span></div></a>'}
       <a class="row" href="#mix" style="text-decoration:none;color:inherit"><div><b>Build me a session</b><span>Pick your minutes and body areas</span></div></a>
       ${soreOnes().slice(0, 1).map(id => `<a class="row" href="#stretch-${id}" style="text-decoration:none;color:inherit">${figure(id)}<div><b>${byId[id].name} keeps feeling sore</b><span>Choose something else for it</span></div></a>`).join('')}
       ${checkDue() ? `<a class="row" href="#check" style="text-decoration:none;color:inherit"><div><b>${S.checks.length ? 'Monthly flexibility check' : 'Measure your starting point'}</b><span>Six quick measurements, about 5 minutes</span></div></a>` : ''}
@@ -95,7 +100,7 @@ const V = {
       + p.days.map((d, i) => { const r = find(d); return `<a class="row" href="#routine-${d}" style="text-decoration:none;color:inherit;${i < n ? 'opacity:.5' : ''}">${cover(r)}<div><b>${i + 1}. ${r.name}</b><span>${i < n ? 'Done' : mins(r)}</span></div></a>`; }).join('');
   },
   stretches() {
-    return `<h1>Stretches</h1><p style="margin-bottom:14px"><a class="btn alt" href="#moves">Choose what suits me</a></p><input type="search" id="q" placeholder="Search by name or body part" aria-label="Search stretches" value="${esc(query)}"><div class="chips">${[['all', 'All'], ...Object.entries(AREAS)].map(([k, n]) => `<button class="chip" data-act="area" data-id="${k}" aria-pressed="${k === area}">${n}</button>`).join('')}</div><div class="three">${pickSel('kind', 'Type', TYPES)}${pickSel('level', 'Level', LEVELS)}${pickSel('pos', 'Position', Object.fromEntries(['Lying', 'Floor', 'Kneeling', 'Chair', 'Standing'].map(x => [x, x])))}</div><div id="list">${listStretches()}</div>`;
+    return `<h1>Stretches</h1><p style="margin-bottom:14px"><a class="btn alt" href="#moves">Choose what suits me</a></p><input type="search" id="q" placeholder="Search by name or body part" aria-label="Search stretches" value="${esc(query)}"><div class="chips">${[['all', 'All'], ...Object.entries(AREAS)].map(([k, n]) => `<button class="chip" data-act="area" data-id="${k}" aria-pressed="${k === area}">${n}</button>`).join('')}</div><div class="three">${pickSel('kind', 'Type', TYPES)}${pickSel('level', 'Level', LEVELS)}${pickSel('pos', 'Position', Object.fromEntries(['Lying', 'Floor', 'Kneeling', 'Chair', 'Standing'].map(x => [x, x])))}${pickSel('kit', 'Equipment', { none: 'None needed', mine: 'What I have', ...Object.fromEntries(Object.entries(GEAR).map(([k, v]) => [k, v[0].split(/,| or /)[0]])) })}</div><div id="list">${listStretches()}</div>`;
   },
   progress() {
     const today = new Date(), now = new Date(today.getFullYear(), today.getMonth() + month, 1), k = days(), pad = (now.getDay() + 6) % 7, len = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
@@ -113,14 +118,14 @@ const V = {
     const r = find(id); if (!r) return V.routines();
     const mine = S.mine.includes(r), fav = S.favs.includes(id);
     return head('', `<button class="icon fav" data-act="fav" data-id="${id}" aria-pressed="${fav}" aria-label="Favourite">${ic('heart')}</button>`)
-      + `<div class="stage tone ${r.tone}">${cover(r, 'crop')}</div><h1 style="margin-top:16px">${esc(r.name)}</h1><p class="soft">${esc(r.note)}. ${mins(r)}, ${parts(r).length} stretches.${needs(r)}</p>
+      + `<div class="stage tone ${r.tone}">${cover(r, 'crop')}</div><h1 style="margin-top:16px">${esc(r.name)}</h1><p class="soft">${esc(r.note)}. ${mins(r)}, ${parts(r).length} stretches.${needs(r)}</p>${S.gear || !parts(r).some(p => gear(p.s)) ? '' : '<p style="margin-top:8px"><a href="#gear">Tell Unfurl what you have</a> and it will swap what you can\'t do.</p>'}
       <p style="margin:14px 0"><button class="btn" data-act="play" data-id="${id}">Start</button></p>
       ${parts(r).map(p => row(p.s, `${amount(p.s, p.secs)}${p.was ? `. In place of ${p.was.name}` : ''}`)).join('')}
       <p style="margin-top:20px"><a class="btn alt" href="#build-${id}">${mine ? 'Edit this routine' : 'Make my own version'}</a>${mine ? `<button class="btn alt" data-act="del" data-id="${id}">Delete this routine</button>` : ''}</p>`;
   },
   stretch(id) {
     const s = byId[id]; if (!s) return V.stretches();
-    return head('') + `<div class="stage tone leaf">${figure(id, 0, 'crop')}</div><h1 style="margin-top:16px">${s.name}</h1><p class="soft">${TYPES[s.type]}, ${LEVELS[s.level].toLowerCase()}. ${s.pos}. ${s.area.map(a => AREAS[a]).join(', ')}.${s.prop ? ` You need: ${s.prop.toLowerCase()}.` : ''}</p>
+    return head('') + `<div class="stage tone leaf">${figure(id, 0, 'crop')}</div><h1 style="margin-top:16px">${s.name}</h1><p class="soft">${TYPES[s.type]}, ${LEVELS[s.level].toLowerCase()}. ${s.pos}. ${s.area.map(a => AREAS[a]).join(', ')}.${s.prop ? ` You need: ${s.prop.toLowerCase()}.` : ''}</p>${lacks(s) ? '<p>Your routines swap this one, because of <a href="#gear">the equipment you have</a>.</p>' : ''}
       <ol>${s.do.map(d => `<li>${d}</li>`).join('')}</ol><p><b>How much:</b> ${amount(s, s.secs)}.</p><p><b>Where you feel it:</b> ${s.feel}.</p><p><b>Make it easier:</b> ${s.easy}</p><p style="margin-top:18px"><button class="btn" data-act="one" data-id="${id}">Do this one now</button><a class="btn alt" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent('how to ' + s.name + ' ' + TYPES[s.type] + ' exercise')}">Find a video on YouTube</a></p><h2>Does it suit you?</h2>${S.sore[id] ? `<p>You marked this as sore ${S.sore[id] === 1 ? 'once' : S.sore[id] + ' times'}.</p>` : ''}${suit(id)}`;
   },
   moves() {
@@ -132,12 +137,18 @@ const V = {
     return head(draft.id ? 'Edit routine' : 'Build a routine') + `<label for="bn">Name</label><input type="text" id="bn" maxlength="40" value="${esc(draft.name)}" placeholder="For example, Sunday slow">
       <p class="soft">${draft.items.length ? `About ${mins(draft)}. Times and reps are for each side.` : 'Add a few stretches to begin.'}</p>
       ${draft.items.map((it, i) => { const [sid, sec] = it.split(':'), s = byId[sid]; return `<div class="row edit">${figure(sid)}<div><b>${s.name}</b>${s.sides ? '<span>Both sides</span>' : ''}</div><div><span class="step"><button data-act="less" data-i="${i}" aria-label="Less time">−</button><output>${s.tempo ? '×' + Math.round(sec / s.tempo) : sec + 's'}</output><button data-act="plus" data-i="${i}" aria-label="More time">+</button></span><span class="step"><button class="icon" data-act="mup" data-i="${i}" aria-label="Move up" ${i ? '' : 'disabled'}>${ic('up')}</button><button class="icon" data-act="mdown" data-i="${i}" aria-label="Move down" ${i < draft.items.length - 1 ? '' : 'disabled'}>${ic('down')}</button><button class="icon" data-act="drop" data-i="${i}" aria-label="Remove ${s.name}">${ic('x')}</button></span></div></div>`; }).join('')}
-      <p style="margin:18px 0"><label for="addsel">Add a stretch</label><select id="addsel"><option value="">Choose one</option>${Object.entries(AREAS).map(([k, n]) => `<optgroup label="${n}">${STRETCHES.filter(s => s.area[0] === k && !S.skip.includes(s.id)).map(s => `<option value="${s.id}">${s.name}</option>`).join('')}</optgroup>`).join('')}</select></p>
+      <p style="margin:18px 0"><label for="addsel">Add a stretch</label><select id="addsel"><option value="">Choose one</option>${Object.entries(AREAS).map(([k, n]) => `<optgroup label="${n}">${STRETCHES.filter(s => s.area[0] === k && !out(s)).map(s => `<option value="${s.id}">${s.name}</option>`).join('')}</optgroup>`).join('')}</select></p>
       <button class="btn" data-act="savedraft">Save routine</button>`;
+  },
+  gear() {
+    return head('Your equipment') + `<p class="soft">Tick what you have to hand. Unfurl swaps anything that needs something else. Most movements need nothing at all.</p>`
+      + Object.entries(GEAR).map(([k, [n, ]]) => `<label class="sw">${n}<input type="checkbox" data-gear="${k}" ${has(k) ? 'checked' : ''}></label>`).join('')
+      + `<p class="soft" id="gearn" style="margin:16px 0">${gearCount()}</p><button class="btn" data-act="gearok">${S.gear ? 'Done' : 'That\'s what I have'}</button>`;
   },
   options() {
     const sel = (id, opts) => `<select id="${id}" data-set="${id}">${opts.map(([v, n]) => `<option value="${v}" ${String(S[id]) === String(v) ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
     return head('Options') + `<label for="name">What should Unfurl call you?</label><input type="text" id="name" data-set="name" maxlength="30" value="${esc(S.name)}">
+      <p><a class="btn alt" href="#gear">Equipment you have</a></p>
       <label for="goal">Weekly goal</label>${sel('goal', [2, 3, 4, 5, 6, 7].map(n => [n, n + ' days']))}
       <label for="scale">Length of each hold</label>${sel('scale', [[.75, 'Shorter'], [1, 'Standard'], [1.5, 'Longer']])}
       <label for="gap">Time to change position</label>${sel('gap', [[4, '4 seconds'], [6, '6 seconds'], [10, '10 seconds'], [15, '15 seconds']])}
@@ -160,14 +171,15 @@ function gcal() {
   const f = d => dayKey(d).replace(/-/g, '') + 'T' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0') + '00';
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('Time to stretch')}&dates=${f(a)}/${f(b)}&recur=${encodeURIComponent('RRULE:FREQ=DAILY')}`;
 }
+const gearCount = () => `${STRETCHES.filter(s => !gear(s)).length} of ${STRETCHES.length} movements work with what you have.`;
 function listStretches() {
-  const q = query.trim().toLowerCase(), l = STRETCHES.filter(s => (area === 'all' || s.area.includes(area)) && (!kind || s.type === kind) && (!level || s.level === +level) && (!pos || s.pos === pos) && (!q || [s.name, s.feel, s.pos, TYPES[s.type], ...s.area.map(a => AREAS[a])].join(' ').toLowerCase().includes(q)));
+  const q = query.trim().toLowerCase(), l = STRETCHES.filter(s => (area === 'all' || s.area.includes(area)) && (!kind || s.type === kind) && (!level || s.level === +level) && (!pos || s.pos === pos) && (!kit || (kit === 'none' ? !s.gear.length : kit === 'mine' ? !gear(s) : s.gear.includes(kit))) && (!q || [s.name, s.feel, s.pos, TYPES[s.type], ...s.area.map(a => AREAS[a])].join(' ').toLowerCase().includes(q)));
   return l.map(s => row(s)).join('') || '<p class="soft">No match. Try a body part, such as hips.</p>';
 }
-const pickSel = (id, any, o) => `<select id="${id}" data-pick="${id}" aria-label="${any}"><option value="">${any}</option>${Object.entries(o).map(([k, n]) => `<option value="${k}" ${String({ kind, level, pos }[id]) === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+const pickSel = (id, any, o) => `<select id="${id}" data-pick="${id}" aria-label="${any}"><option value="">${any}</option>${Object.entries(o).map(([k, n]) => `<option value="${k}" ${String({ kind, level, pos, kit }[id]) === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
 function listRoutines() {
   const f = { all: () => true, short: r => secsOf(r) < 420, mid: r => secsOf(r) >= 420 && secsOf(r) < 810, long: r => secsOf(r) >= 810, gentle: r => r.gentle, favs: r => S.favs.includes(r.id), mine: r => S.mine.includes(r) }, q = rq.trim().toLowerCase();
-  const l = all().filter(f[filter]).filter(r => !q || [r.name, r.note, r.group, ...parts(r).flatMap(p => [p.s.name, ...(q.length > 3 ? p.s.area.slice(0, 1).map(a => AREAS[a]) : [])])].join(' ').toLowerCase().includes(q));
+  const l = all().filter(r => !(r.kit && S.gear && !has(r.kit))).filter(f[filter]).filter(r => !q || [r.name, r.note, r.group, ...parts(r).flatMap(p => [p.s.name, ...(q.length > 3 ? p.s.area.slice(0, 1).map(a => AREAS[a]) : [])])].join(' ').toLowerCase().includes(q));
   if (q) l.sort((a, b) => [a, b].map(r => (r.name + r.note + r.group).toLowerCase().includes(q) ? 0 : 1).reduce((x, y) => x - y));
   if (!l.length) return `<p class="soft">${filter === 'favs' ? 'Tap the heart on any routine to keep it here.' : filter === 'mine' ? 'Nothing here yet. Build your own above.' : 'No match. Try a body part or an activity.'}</p>`;
   if (q) return `<div class="grid">${l.map(tile).join('')}</div>`;
@@ -178,7 +190,7 @@ function render(keep) {
   const m = location.hash.slice(1).match(/^(\w+)(?:-(.+))?$/) || [], name = V[m[1]] ? m[1] : 'today';
   if (name !== 'build') draft = null;
   app.innerHTML = V[name](m[2]);
-  const cur = { routine: 'routines', build: 'routines', plans: 'routines', plan: 'routines', stretch: 'stretches', moves: 'stretches', options: 'today', mix: 'routines', check: 'progress' }[name] || name;
+  const cur = { routine: 'routines', build: 'routines', plans: 'routines', plan: 'routines', stretch: 'stretches', moves: 'stretches', options: 'today', gear: 'today', mix: 'routines', check: 'progress' }[name] || name;
   $('#nav').innerHTML = TABS.map(([k, n, i]) => `<a href="#${k}" ${k === cur ? 'aria-current="page"' : ''}>${ic(i)}${n}</a>`).join('');
   if (!keep) { scrollTo(0, 0); if (m[2] === 'online') $('#online').scrollIntoView(); }
 }
@@ -222,7 +234,7 @@ function draw() {
   player.className = G.r.tone + (G.paused ? ' paused' : '');
   player.innerHTML = `<div class="pl"><div class="top"><button class="icon" data-act="quit" aria-label="End session">${ic('x')}</button><span class="togo"></span><button class="icon" data-act="mute" aria-label="Chimes" aria-pressed="${S.sound}" style="${S.sound ? '' : 'opacity:.4'}">${ic('sound')}</button></div>
     <div class="bar">${G.steps.map((_, i) => `<i><u style="width:${i < G.i ? 100 : 0}%"></u></i>`).join('')}</div>
-    <div class="pic">${figure(p.s.id, p.side === 2, POSES[p.s.id].to ? '' : 'breathe')}</div><h1>${p.s.name}</h1><p class="cue"></p>
+    <div class="pic">${figure(p.s.id, p.side === 2)}</div><h1>${p.s.name}</h1><p class="cue"></p>
     ${myCount(p) ? '<button class="big" data-act="rep" aria-label="Count one rep"></button>' : '<div class="big" role="timer"></div>'}<p class="unit"></p>
     <div class="ctl"><button class="icon" data-act="prev" aria-label="Previous">${ic('prev')}</button><button class="icon main" data-act="pause" aria-label="${play ? 'Start' : 'Pause'}">${ic(play ? 'play' : 'pause')}</button><button class="icon" data-act="skip" aria-label="Next">${ic('next')}</button></div>
     <div class="tools"><button data-act="how">How to</button><button data-act="redo">Restart</button><button data-act="more">${p.reps ? '+2 reps' : '+10 sec'}</button><button data-act="swap">Swap</button></div>
@@ -251,11 +263,18 @@ function paint() {
   set($('#player .togo'), `${G.i + 1} of ${G.steps.length}, ${clock(rest)} left`);
   document.querySelectorAll('.bar u')[G.i].style.width = Math.min(1, frac) * 100 + '%';
 }
-function animate(g, t, tempo) { if (!still.matches && POSES[g.dataset.fig].to) g.innerHTML = inner(g.dataset.fig, (1 - Math.cos(t / tempo * 2 * Math.PI)) / 2); }
+const ease = x => (1 - Math.cos(Math.min(1, Math.max(0, x)) * Math.PI)) / 2, sigh = t => 1 - .05 * (1 - Math.cos(t / 7 * 2 * Math.PI)) / 2;
+// Moves go back and forth in time with the reps. Held stretches show the way in, stay there breathing, and on the stretch pages come out and start again.
+function showIn(t) { const c = t % 11; return c < 1 ? 0 : c < 3.5 ? ease((c - 1) / 2.5) : c < 9 ? sigh(c - 3.5) : (1 - ease((c - 9) / 2)) * sigh(5.5); }
+function animate(g, t, s, now) {
+  if (still.matches || !s) return; const id = g.dataset.fig;
+  if (POSES[id].to || s.tempo) return void (g.innerHTML = inner(id, (1 - Math.cos(t / (s.tempo || 6) * 2 * Math.PI)) / 2));
+  g.innerHTML = inner(id, !now ? showIn(t) : now === 'hold' ? sigh(t) : S.wait ? showIn(t) : ease(t / Math.max(1, S.gap - .5)));
+}
 function loop() {
   const n = performance.now(), dt = (n - G.last) / 1000; G.last = n; if (G.paused) return;
   const p = G.steps[G.i], ready = G.phase === 'ready', g = $('#player [data-fig]');
-  G.t += dt; if (g) animate(g, G.t, p.s.tempo || 6);
+  G.t += dt; if (g) animate(g, G.t, p.s, G.phase);
   if (ready) { if (S.wait) return; G.left -= dt; return G.left > 0 ? paint() : hold(); }
   G.left -= dt; if (G.t < p.secs * 3) G.done += dt; p.s.area.forEach(a => G.areas[a] = (G.areas[a] || 0) + dt / p.s.area.length);
   if (myCount(p)) return paint();
@@ -295,8 +314,9 @@ addEventListener('popstate', () => {
   history.pushState({ play: 1 }, ''); if (G.sheet) A.keep(); else { pause(true); toast('Paused. Go back again to end the session.'); }
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G && !G.over && !G.paused) pause(true); });
-// Moving pictures on the stretch pages
-setInterval(() => { if (!G && !document.hidden) { const g = $('.stage [data-fig]'); if (g) animate(g, performance.now() / 1000, byId[g.dataset.fig]?.tempo || 6); } }, 60);
+// Moving pictures on the stretch pages. The clock restarts with each page.
+let since = 0; addEventListener('hashchange', () => since = performance.now() / 1000);
+setInterval(() => { if (!G && !document.hidden) { const g = $('.stage [data-fig]'); if (g) animate(g, performance.now() / 1000 - since, byId[g.dataset.fig]); } }, 60);
 
 // Takes in saved data from a backup, keeping only what makes sense.
 function load(d) {
@@ -305,7 +325,7 @@ function load(d) {
       for (const k of Object.keys(base)) if (typeof d[k] === typeof base[k]) base[k] = d[k];
       base.mine = d.mine.filter(ok).map(r => ({ id: r.id, name: String(r.name), note: 'Made by me', tone: ['leaf', 'sun', 'sky', 'coral', 'plum'].includes(r.tone) ? r.tone : 'leaf', items: r.items })); base.log = d.log.filter(l => /^\d{4}-\d\d-\d\d$/.test(l.d) && l.s >= 0).map(l => ({ d: l.d, n: String(l.n), s: +l.s, a: Object.fromEntries(Object.entries(l.a || {}).filter(([k, v]) => AREAS[k] && v >= 0).map(([k, v]) => [k, +v])) })); base.favs = d.favs.map(String); { const p = d.plan && PLANS.find(x => x.id === d.plan.id); base.plan = p && p.days[d.plan.n] ? { id: p.id, n: +d.plan.n } : null; } base.skip = base.skip.map(String).filter(x => byId[x]); base.why = Object.fromEntries(Object.entries(d.why || {}).filter(([k, v]) => byId[k] && ['cant', 'dislike'].includes(v))); base.alts = Object.fromEntries(Object.entries(d.alts || {}).filter(([k, v]) => byId[k] && byId[v])); 
   const day = /^\d{4}-\d\d-\d\d$/, num = (o, ok) => Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => ok(k) && Number.isInteger(v) && v >= 0));
-  const keys = CHECKS.flatMap(checkKeys); base.checks = base.checks.filter(c => day.test(c?.d)).map(c => ({ d: c.d, v: num(c.v, k => keys.includes(k)) })); base.sore = num(d.sore, k => byId[k]); base.got = base.got.filter(x => MILES.some(m => m[0] === x));
+  const keys = CHECKS.flatMap(checkKeys); base.checks = base.checks.filter(c => day.test(c?.d)).map(c => ({ d: c.d, v: num(c.v, k => keys.includes(k)) })); base.sore = num(d.sore, k => byId[k]); base.gear = Array.isArray(d.gear) ? Object.keys(GEAR).filter(k => d.gear.includes(k)) : null; base.got = base.got.filter(x => MILES.some(m => m[0] === x));
   base.days = base.days.filter(x => Number.isInteger(x) && x >= 0 && x < 7); if (!base.days.length) base.days = fresh().days; if (!SOUNDS[base.amb]) base.amb = 'off'; if (!/^\d\d:\d\d$/.test(base.remind)) base.remind = '20:00';
   base.log.forEach((l, i) => { const f = d.log.filter(x => day.test(x.d) && x.s >= 0)[i]?.f; if (FEELS[f]) l.f = f; });
   S = base; save(); return true;
@@ -349,6 +369,7 @@ const A = {
     const r = { id: draft.id || 'my' + Date.now(), name: draft.name.trim() || 'My routine', note: 'Made by me', tone: 'leaf', items: draft.items }, i = S.mine.findIndex(x => x.id === r.id);
     i < 0 ? S.mine.push(r) : S.mine[i] = r; save(); draft = null; location.replace('#routine-' + r.id); toast('Saved.');
   },
+  gearok: () => { S.gear ??= [...HOUSEHOLD]; mixer.r = null; save(); toast('Saved. Your routines are adjusted.'); A.back(); },
   install: async () => { const e = installEvt; installEvt = null; await e.prompt(); render(1); },
 };
 const editItem = (i, f) => { f(draft.items, +i); render(1); };
@@ -360,7 +381,8 @@ document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'q') { query = t.value; $('#list').innerHTML = listStretches(); }
   if (t.id === 'rq') { rq = t.value; $('#rlist').innerHTML = listRoutines(); }
-  if (t.dataset.pick) { if (t.id === 'kind') kind = t.value; if (t.id === 'level') level = t.value; if (t.id === 'pos') pos = t.value; $('#list').innerHTML = listStretches(); }
+  if (t.dataset.pick) { if (t.id === 'kind') kind = t.value; if (t.id === 'level') level = t.value; if (t.id === 'pos') pos = t.value; if (t.id === 'kit') kit = t.value; $('#list').innerHTML = listStretches(); }
+  if (t.dataset.gear) { const l = [...document.querySelectorAll('[data-gear]')].filter(x => x.checked).map(x => x.dataset.gear); S.gear = l; mixer.r = null; save(); $('#gearn').textContent = gearCount(); }
   if (t.id === 'bn') draft.name = t.value;
   if (t.id === 'addsel' && t.value) { draft.items.push(`${t.value}:${byId[t.value].secs}`); render(1); $('#addsel').focus(); }
   if (t.dataset.set) { const k = t.dataset.set; if (k === 'remind' && !t.value) return; S[k] = t.type === 'checkbox' ? t.checked : typeof S[k] === 'number' ? +t.value : t.value; save(); if (k === 'remind') { if ($('#gcal')) $('#gcal').href = gcal(); pushSoon(); } if (k === 'amb') { try { ctx ??= new AudioContext(); ctx.resume(); ambStart(); setTimeout(() => { if (!G) ambStop(); }, 6000); } catch { } } }
@@ -375,7 +397,7 @@ if (N.push && N.synced !== dayKey()) pushSync(); if (N.dirty) backup();
 navigator.storage?.persist?.().catch(() => { });
 // A new version loads itself, but never in the middle of a session or while she is typing.
 let fresher = false;
-const refresh = () => { if (G || /^#(build|check|mix|options)/.test(location.hash)) fresher = true; else location.reload(); };
+const refresh = () => { if (G || /^#(build|check|mix|options|gear)/.test(location.hash)) fresher = true; else location.reload(); };
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) refresh(); });
   navigator.serviceWorker.register('sw.js').then(reg => document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => { }); })).catch(() => { });

@@ -82,7 +82,7 @@ const POSES = {
   frog: { front: 1, mat: 1, hipAt: [120, 112], armL: [88, 54, 92, 28], armR: [152, 54, 148, 28], legL: [80, 118, 80, 158], legR: [160, 118, 160, 158] },
   liebutterfly: { front: 1, mat: 1, hipAt: [120, 108], armL: [90, 80, 72, 100], armR: [150, 80, 168, 100], legL: [80, 126, 113, 152], legR: [160, 126, 127, 152] },
   openbook: { front: 1, mat: 1, hipAt: [110, 112], armR: [152, 60, 180, 58], armL: [124, 54, 152, 50], legL: [146, 118, 140, 156], legR: [152, 104, 152, 144], over: 1, to: { armL: [70, 58, 44, 62] } },
-  sway: { front: 1, mat: 1, hipAt: [120, 112], armL: [80, 60, 53, 62], armR: [160, 60, 187, 62], legL: [84, 108, 68, 145], legR: [94, 118, 84, 155], to: { legL: [146, 118, 156, 155], legR: [156, 108, 172, 145] } },
+  sway: { flat: 1, front: 1, mat: 1, hipAt: [120, 112], armL: [80, 60, 53, 62], armR: [160, 60, 187, 62], legL: [84, 108, 68, 145], legR: [94, 118, 84, 155], to: { legL: [146, 118, 156, 155], legR: [156, 108, 172, 145] } },
   thread: { hip: [86, 132], a: 36, curve: -4, head: 12, arm2: [180, 172, 1], arm: [112, 170, 88, 176], leg: [86, 171, 47, 174], foot: 180 },
   wristrock: { hip: [80, 132], a: -10, head: 5, arm: [132, 175, 1], leg: [84, 171, 45, 174], foot: 180, to: { hip: [94, 133], arm: [132, 175, -1] } },
   birddog: { hip: [92, 132], a: -8, head: 5, arm2: [146, 175, 1], arm: [140, 172, 1], leg2: [92, 171, 53, 174], foot2: 180, leg: [92, 171, 53, 174], foot: 180, to: { arm: [197, 116, 1], leg: [52, 129, 13, 126] } },
@@ -115,7 +115,7 @@ const POSES = {
   // Second batch: deeper mobility, strength and the stretches that were missing
   cossack: { front: 1, hipAt: [120, 108], feet: 1, legL: [66, 174, 1], legR: [174, 174, -1], armL: [94, 82, 118, 78], armR: [146, 82, 122, 78], to: { hipAt: [82, 142], armL: [56, 116, 80, 112], armR: [108, 116, 84, 112] } },
   lungeopen: { hip: [104, 136], a: -28, head: -24, arm2: [152, 174, 1], arm: [160, 172, 1], leg2: [26, 168, 1], foot2: 80, leg: [146, 174, -1], foot: 0, to: { a: -34, head: -50, arm: [122, 58, 1] } },
-  hipswitch: { front: 1, hipAt: [120, 154], armL: [92, 138, 84, 170], armR: [148, 138, 156, 170], legL: [82, 146, 72, 175], legR: [158, 146, 168, 175], to: { legL: [86, 166, 124, 174], legR: [158, 164, 196, 173] } },
+  hipswitch: { flat: 1, front: 1, hipAt: [120, 154], armL: [92, 138, 84, 170], armR: [148, 138, 156, 170], legL: [82, 146, 72, 175], legR: [158, 146, 168, 175], to: { legL: [86, 166, 124, 174], legR: [158, 164, 196, 173] } },
   squatreach: { front: 1, hipAt: [120, 142], feet: 1, legL: [80, 134, 86, 173], legR: [160, 134, 154, 173], armL: [92, 116, 98, 142], armR: [146, 122, 124, 114], to: { armR: [150, 64, 158, 38] } },
   dogwave: { hip: [114, 98], a: 33, head: 48, arm: [186, 173, 1], leg: [54, 172, -1], foot: 40, to: { hip: [128, 140], a: -21, head: -12, arm: [180, 175, 1], leg: [52, 168, 1], foot: 80 } },
   pedal: { hip: [114, 98], a: 33, head: 48, arm: [197, 171, 1], leg2: [82, 172, -1], foot2: 20, leg: [84, 168, -1], foot: 60, to: { leg2: [84, 168, -1], foot2: 60, leg: [82, 172, -1], foot: 20 } },
@@ -244,7 +244,88 @@ const POSES = {
   sideangle: { front: 1, hipAt: [118, 126], lean: 54, feet: 1, legL: [48, 174, 1], legR: [160, 134, 162, 174], armL: [174, 58, 200, 44], armR: [178, 126, 164, 126] },
   handsbehind: { hip: [104, 162], a: -98, head: -112, arm: [62, 172, -1], leg: [142, 146, 160, 174], foot: 0 },
   saddle: { hip: [100, 158], a: -128, head: -138, arm: [46, 172, -1], leg: [138, 169, 100, 175], foot: 180 },
+  // Resistance band and light weights
+  bandpull: { front: 1, hipAt: [120, 100], feet: 1, band: 'hands', legL: [106, 139, 104, 174], legR: [134, 139, 136, 174], armL: [92, 72, 108, 60], armR: [148, 72, 132, 60], to: { armL: [79, 58, 52, 56], armR: [161, 58, 188, 56] } },
+  bandrow: { hip: [72, 163], a: -88, band: 'foot', arm: [122, 134, 1], leg: [150, 170, -1], foot: -75, to: { a: -94, arm: [58, 138, 84, 142] } },
+  bandpulldown: { front: 1, hipAt: [120, 100], feet: 1, band: 'hands', legL: [106, 139, 104, 174], legR: [134, 139, 136, 174], armL: [92, 26, 84, 0], armR: [148, 26, 156, 0], to: { armL: [82, 66, 62, 48], armR: [158, 66, 178, 48] } },
+  bandwalk: { front: 1, hipAt: [110, 106], feet: 1, band: 'knees', legL: [96, 174, 1], legR: [124, 174, -1], armL: [82, 82, 106, 86], armR: [138, 82, 114, 86], to: { hipAt: [128, 110], legR: [170, 174, -1], armL: [100, 86, 124, 90], armR: [156, 86, 132, 90] } },
+  bandpress: { hip: [118, 165], a: 180, band: 'foot', arm: [108, 136, -1], leg2: [160, 174, -1], foot2: 0, leg: [104, 128, 142, 118], foot: -80, to: { leg: [154, 148, 190, 130], foot: -60 } },
+  bandpoint: { hip: [72, 163], a: -92, band: 'foot', arm: [108, 144, 1], leg: [150, 170, -1], foot: -95, to: { foot: -30 } },
+  wsquat: { hip: [118, 97], a: -90, head: -90, load: 1, arm: [136, 66, 1], leg: [120, 174, -1], foot: 0, to: { hip: [92, 138], a: -62, head: -62, arm: [138, 102, 1] } },
+  whinge: { hip: [118, 97], a: -89, head: -89, load: 1, arm: [130, 98, 1], leg: [120, 174, -1], foot: 0, to: { hip: [100, 99], a: -14, head: -14, arm: [142, 138, 1] } },
+  wpress: { front: 1, hipAt: [120, 100], feet: 1, load: 1, legL: [106, 139, 104, 174], legR: [134, 139, 136, 174], armL: [88, 70, 88, 44], armR: [152, 70, 152, 44], to: { armL: [98, 24, 104, -2], armR: [142, 24, 136, -2] } },
+  wrow: { hip: [100, 100], a: -20, head: -20, load: 1, arm: [150, 136, 1], leg: [116, 174, -1], foot: 0, to: { arm: [122, 72, 138, 94] } },
+  wcurl: { front: 1, hipAt: [120, 100], feet: 1, load: 1, legL: [106, 139, 104, 174], legR: [134, 139, 136, 174], armL: [96, 76, 92, 102], armR: [144, 76, 148, 102], to: { armL: [96, 76, 90, 50], armR: [144, 76, 150, 50] } },
 };
+
+// Where each held stretch begins, so the figure can show the way in. Anything not named here stays as in the finished pose.
+const HANG = [116, 74, 120, 100], HIPS = [98, 74, 118, 92];
+const REST = {
+  chairF: { armL: [104, 134, -1], armR: [136, 134, 1], tilt: 0, lean: 0 },
+  standF: { hipAt: [120, 100], lean: 0, armL: [95, 76, 93, 102], armR: [145, 76, 147, 102] },
+  sitF: { lean: 0, armL: [92, 134, 88, 160], armR: [148, 134, 152, 160] },
+  matF: { hipAt: [120, 106], lean: 0, legL: [106, 145, 104, 181], legR: [134, 145, 136, 181], armL: [88, 78, 82, 104], armR: [152, 78, 158, 104] },
+  chairS: { hip: [98, 132], a: -90, head: -90, curve: 0, arm: [134, 124, 1], leg: [138, 134, 138, 174], foot: 0 },
+  lieS: { hip: [118, 165], a: 180, head: 180, curve: 0, arm: [121, 174, -1], leg: [160, 174, -1], foot: 0 },
+  up: { hip: [118, 97], a: -90, head: -90, curve: 0, arm: HANG, leg: [118, 174, -1], foot: 0 },
+};
+const LEGS = { legL: [82, 167, 130, 173], legR: [158, 167, 110, 173] };
+const START = {
+  squat: { ...REST.standF }, triangle: { ...REST.standF, hipAt: [116, 104] }, wideopen: { ...REST.standF, hipAt: [118, 106] }, sideangle: { ...REST.standF, hipAt: [105, 112] }, widesquat: { ...REST.standF, hipAt: [120, 102] },
+  tree: { ...REST.standF, legR: [134, 139, 136, 174] },
+  butterfly: { legL: [90, 146, 114, 174], legR: [150, 146, 126, 174] }, straddle: { legL: [92, 165, 64, 174], legR: [148, 165, 176, 174] }, ninety: { ...REST.sitF, ...LEGS }, shinstack: { ...REST.sitF, ...LEGS },
+  gate: { hipAt: [112, 132], lean: 0, armL: [84, 104, 88, 130], armR: [144, 104, 150, 130] }, quietsit: { shrug: 5 },
+  frog: { hipAt: [120, 100], legL: [104, 136, 102, 174], legR: [136, 136, 138, 174] }, halffrog: { legR: [134, 145, 136, 181] }, widewall: { legL: [112, 135, 110, 172], legR: [128, 135, 130, 172] },
+  bridge: { hip: [118, 164], a: 180, head: 180 }, walllegs: { leg: [138, 129, 166, 116], foot: 190 }, rest: { curve: 4 }, belly: { curve: -7 }, flatten: { curve: -7 }, longreach: { arm: [121, 174, -1] },
+  revtable: { hip: [118, 162], a: 212, head: 232 }, rollerup: { head: 202 }, cushbridge: { curve: 4 }, calveschair: { curve: 4 }, propped: { curve: 4 }, squeeze: { curve: 4 }, longhollow: { a: 180, head: 180, arm: [121, 174, -1], leg: [197, 171, -1] },
+  wallfour: { leg: [150, 131, 186, 134], foot: -90 },
+  quad: { hip: [117, 97], a: -90, leg: [117, 174, -1], foot: 0, arm: HANG }, calf: { hip: [136, 100], a: -82 }, chest: { ...REST.up, hip: [120, 96], leg: [122, 174, -1] },
+  lunge: { hip: [94, 132], a: -90 }, halfkneel: { hip: [96, 133], a: -90, head: -90, leg: [138, 174, -1], foot: 0, arm: [128, 126, 1] },
+  child: { hip: [112, 131], a: -8, curve: 0, head: 0 }, cushchild: { curve: 11 }, puppy: { a: -8, curve: 0, head: 0, arm: [141, 175, 1] }, dog: { hip: [112, 134], a: -6, head: 0, leg: [114, 171, 82, 172] },
+  sphinx: { a: -7, curve: 0, head: -8 }, cobra: { a: -8, curve: 0, head: -8 }, seatfold: { a: -90, curve: 0, head: -90, arm: [104, 152, 1] }, oneleg: { a: -90, curve: 0, head: -90, arm: [104, 152, 1] },
+  wallclimb: { arm: [160, 62, -1] }, wallhinge: { hip: [108, 97], a: -86, head: -86, arm: [152, 58, 1] }, thread: { a: -8, curve: 0, head: 0, arm: [139, 175, 1], arm2: [139, 175, 1] },
+  swimmer: { a: 0, curve: 0, head: 0, arm: [208, 170, 1], leg: [26, 172, 1], foot: 180 }, plank: { hip: [106, 146], a: -26, leg: [70, 171, 28, 168] }, backbend: { a: -90, head: -90, curve: 0, arm: [100, 74, 116, 92] },
+  highlunge: { hip: [98, 133], a: -90, head: -90, curve: 0, arm: [98, 108, 104, 134] }, pigeon: { a: -86, curve: 0, head: -88, arm: [122, 152, 1] }, couch: { hip: [100, 136], a: -72, head: -66 }, wallsit: { hip: [112, 104] },
+  pyramid: { hip: [114, 98], a: -88, curve: 0, head: -88, arm: [112, 74, 118, 100] }, soleus: { hip: [136, 103], a: -84 }, camel: { a: -90, curve: 0, head: -90, arm: [92, 106, 100, 132] },
+  sideplank: { hip: [108, 164], a: -40, head: -34, arm: [134, 146, 112, 160] }, kneesideplank: { hip: [96, 164], a: -42, head: -36, arm: [122, 144, 100, 158] }, boat: { a: -92, head: -90, leg: [142, 174, -1], foot: 0, arm: [130, 138, 1] },
+  lowplank: { hip: [110, 160], a: -17, leg: [72, 172, 28, 170] }, oneleg2: { leg: [118, 174, -1], foot: 0 }, lizard: { hip: [104, 138], a: -30, curve: 0, head: -26, arm: [152, 174, 1] },
+  toesit: { hip: [119, 131], arm: [142, 134, 1] }, shinsit: { hip: [119, 133], arm: [142, 136, 1] }, floorturn: { head: -90, arm: [110, 150, 1], leg: [160, 171, -1], foot: -75 }, swanfold: { a: -62, curve: 0, head: -68, arm: [138, 172, 1] },
+  ragfold: { hip: [114, 97], a: -88, curve: 0, head: -88, arm: [112, 73, 118, 99] }, frontquad: { leg: [31, 172, 1], foot: 180, arm: [138, 168, 112, 172] }, bow: { a: -6, curve: 0, head: -6, leg: [32, 172, 1], foot: 180, arm: [138, 154, 114, 160] },
+  palmsback: { ...REST.up, hip: [120, 97], leg: [122, 174, -1] }, standlunge: { hip: [100, 104], arm: [82, 82, 104, 98] }, wallchest: { hip: [118, 97], head: -96 }, benchlat: { hip: [90, 131], a: -13, curve: 0, head: -8 },
+  dolphin: { hip: [108, 136], a: 14, head: 20, leg: [112, 171, 82, 173] }, kneelwrist: { hip: [90, 133], a: -7 }, locust: { a: -1, curve: 0, head: 0, arm: [134, 168, 106, 172], leg: [36, 172, 1], foot: 180 }, bearhold: { hip: [84, 132], leg: [84, 171, 50, 170] },
+  shinchair: { a: -88, head: -88, arm: [134, 104, 1] }, butterfold: { a: -86, curve: 0, head: -86, arm: [124, 162, 1] }, twistlunge: { a: -88, head: -88, arm: [128, 104, 124, 82], arm2: [128, 104, 124, 82] }, heellunge: { leg2: [84, 170, 45, 174], foot2: 180, arm: [142, 130, 1] },
+  splits: { hip: [108, 138], leg2: [78, 168, 40, 174], leg: [170, 172, -1] }, toesup: { hip: [104, 98], a: -87, head: -87, arm: [102, 74, 108, 100], leg: [138, 174, -1], foot: 0 }, heelchair: { a: -90, head: -90, arm: [78, 72, 98, 90] }, stepdrop: { hip: [118, 62], leg: [114, 138, -1], foot: 52 },
+  highhold: { hip: [102, 107], a: -90, head: -90, arm: [84, 84, 106, 102] }, chairhold: { hip: [114, 97], a: -90, head: -90, arm: [112, 73, 118, 99] }, handsbehind: { a: -88, head: -90, hip: [98, 162] }, saddle: { a: -92, head: -92, arm: [112, 148, 1] },
+};
+function startOf(id, p) {
+  const s = START[id] || (p.front ? p.chair ? REST.chairF : p.mat ? REST.matF : p.feet ? REST.standF : REST.sitF : p.prop === 'chair' ? REST.chairS : REST.lieS), r = { ...p, ...s };
+  if (!p.front) { if (p.leg2 && !s.leg2 && s.leg && s === REST[Object.keys(REST).find(k => REST[k] === s)]) { r.leg2 = s.leg; r.foot2 = s.foot; } if (p.arm2 && !s.arm2 && s.arm && !START[id]) r.arm2 = s.arm; }
+  // Standing with both feet planted: straighten the legs
+  if (p.feet) for (const k of ['legL', 'legR']) if (!s[k]) { const o = origins(r)[k], t = limb(o, p[k], U, L)[2]; r[k] = [(o[0] + t[0]) / 2, (o[1] + t[1]) / 2, ...t]; }
+  return r;
+}
+function frontBase(p) {
+  const H = p.hipAt || (p.chair ? [120, 132] : [120, 158]), up = -90 + (p.lean || 0), S = at(H, up, TORSO), Sh = at(S, up, p.shrug || 0);
+  return { H, up, S, armL: at(Sh, up - 90, 15), armR: at(Sh, up + 90, 15), legL: [H[0] - 8, H[1]], legR: [H[0] + 8, H[1]] };
+}
+function origins(p) { if (p.front) return frontBase(p); const S = at(p.hip, p.a, TORSO); return { arm: S, arm2: S, leg: p.hip, leg2: p.hip }; }
+const frontLegs = p => p.chair ? { legL: [104, 142, 103, 174], legR: [136, 142, 137, 174] } : LEGS;
+// Blends two poses. Hands and feet that stay put are held still; everything else swings from its joint, so limbs keep their length.
+function blend(p, q, t) {
+  if (p.front) { p = { ...frontLegs(p), ...p }; q = { ...frontLegs(q), ...q }; }
+  const turn = (a, b) => a + (((b - a) % 360 + 540) % 360 - 180) * t, num = (a, b) => a + (b - a) * t, pt = (a, b) => [num(a[0], b[0]), num(a[1], b[1])];
+  const r = { ...q }; for (const k of ['lean', 'tilt', 'shrug', 'curve']) if (p[k] || q[k]) r[k] = num(p[k] || 0, q[k] || 0);
+  if (p.front) { const a = frontBase(p).H, b = frontBase(q).H; if (a[0] !== b[0] || a[1] !== b[1]) r.hipAt = pt(a, b); } else { r.hip = pt(p.hip, q.hip); r.a = turn(p.a, q.a); r.head = turn(p.head ?? p.a, q.head ?? q.a); }
+  const A = origins(p), B = origins(q), O = origins(r), deg = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI, len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+  for (const k of p.front ? ['armL', 'armR', 'legL', 'legR'] : ['arm', 'arm2', 'leg', 'leg2']) {
+    if (!q[k]) continue; const l = k.startsWith('arm') ? [UA, FA] : [U, L], a = limb(A[k], p[k] || q[k], ...l), b = limb(B[k], q[k], ...l);
+    if (k === 'leg' || k === 'leg2') { const f = k === 'leg' ? 'foot' : 'foot2', d = (x, v) => v ?? deg(x[1], x[2]) - 90; if (p[f] !== undefined || q[f] !== undefined) r[f] = turn(d(a, p[f]), d(b, q[f])); }
+    if (q.flat || len(a[2], b[2]) < 6) { r[k] = [...pt(a[1], b[1]), ...pt(a[2], b[2])]; continue; }
+    const j = at(O[k], turn(deg(a[0], a[1]), deg(b[0], b[1])), num(len(a[0], a[1]), len(b[0], b[1])));
+    r[k] = [...j, ...at(j, turn(deg(a[1], a[2]), deg(b[1], b[2])), num(len(a[1], a[2]), len(b[1], b[2])))];
+  }
+  return r;
+}
 
 function drawSide(p) {
   const H = p.hip, S = at(H, p.a, TORSO), ha = p.head ?? p.a;
@@ -260,7 +341,11 @@ function drawSide(p) {
     + leg(p.leg, p.foot, C.leg) + line([H, H], 25, C.leg)
     + line([S, neck], 10, C.skin2) + `<circle cx="${bun[0]}" cy="${bun[1]}" r="6.5" fill="${C.hair}"/><circle cx="${hd[0]}" cy="${hd[1]}" r="13" fill="${C.skin}"/>`
     + `<path d="M${P([at(hd, ha + 25, 13)])} A13 13 0 0 0 ${P([at(hd, ha - 170, 13)])} Q${P([at(hd, ha - 70, 3)])} ${P([at(hd, ha + 25, 13)])}" fill="${C.hair}"/>`
-    + arm(p.arm, C.skin) + (p.strap ? line(p.strap, 3, 'var(--strap)') : '');
+    + arm(p.arm, C.skin) + held(p, limb(S, p.arm, UA, FA)[2], null, p.leg && limb(H, p.leg, U, L)[2]);
+}
+function held(p, h1, h2, foot) {
+  const to = (a, b) => line([a, b], 3.5, 'var(--strap)'), w = h => `<rect x="${(h[0] - 11).toFixed(1)}" y="${(h[1] - 5).toFixed(1)}" width="22" height="10" rx="4" fill="var(--strap)"/>`;
+  return (p.strap || p.band === 'foot' ? to(h1, foot) : '') + (p.band === 'hands' ? to(h1, h2) : '') + (p.load ? w(h1) + (h2 ? w(h2) : '') : '');
 }
 function drawFront(p) {
   const H = p.hipAt || (p.chair ? [120, 132] : [120, 158]), up = -90 + (p.lean || 0), S = at(H, up, TORSO), Sh = at(S, up, p.shrug || 0);
@@ -273,7 +358,7 @@ function drawFront(p) {
   const arms = arm(s1, p.armL, p.behind) + arm(s2, p.armR, p.behind), legs = leg(h1, lL, C.leg2) + leg(h2, lR, C.leg);
   const head = line([S, at(S, up, 12)], 10, C.skin2) + `<circle cx="${at(hd, ha, 15)[0]}" cy="${at(hd, ha, 15)[1]}" r="7" fill="${C.hair}"/><circle cx="${hd[0]}" cy="${hd[1]}" r="13" fill="${C.skin}"/><path d="M${P([at(hd, ha - 82, 13)])} A13 13 0 0 1 ${P([at(hd, ha + 82, 13)])} Q${P([at(hd, ha, 3)])} ${P([at(hd, ha - 82, 13)])}" fill="${C.hair}"/>`;
   const body = `<polygon points="${P([s1, s2, h2, h1])}" fill="${C.top}" stroke="${C.top}" stroke-width="13" stroke-linejoin="round"/>`;
-  return (p.behind ? arms : '') + body + (p.sit || !p.feet ? line([h1, h2], 17, C.leg) : '') + legs + head + (p.behind ? '' : arms);
+  return (p.behind ? arms : '') + body + (p.sit || !p.feet ? line([h1, h2], 17, C.leg) : '') + legs + head + (p.behind ? '' : arms) + (p.band === 'knees' ? line([limb(h1, lL, U, L)[1], limb(h2, lR, U, L)[1]], 5, 'var(--strap)') : '') + held(p, limb(s1, p.armL, UA, FA)[2], limb(s2, p.armR, UA, FA)[2]);
 }
 function scene(p) {
   let b = '';
@@ -290,10 +375,12 @@ function scene(p) {
   return b;
 }
 const arrow = p => p.arr ? `<path d="${p.arr}" fill="none" stroke="var(--strap)" stroke-width="4" stroke-linecap="round" marker-end="url(#ah)"/>` : '';
-const mix = (a, b, t) => Array.isArray(a) ? a.map((v, i) => mix(v, b[i], t)) : typeof a === 'number' ? a + (b - a) * t : a;
-function inner(id, t = 0) {
-  let p = POSES[id]; if (p.to && t) p = { ...p, ...Object.fromEntries(Object.entries(p.to).map(([k, v]) => [k, mix(p[k], v, t)])) };
-  return scene(p) + (p.front ? drawFront(p) : drawSide(p)) + arrow(p);
+// t runs from 0 to 1: between the two ends of a move, or from the way in to the finished stretch. Without t, the still picture.
+const starts = {};
+function inner(id, t) {
+  let p = POSES[id]; const still = t === undefined;
+  if (!still) { if (p.to) p = t ? blend(p, starts[id] ??= { ...p, ...p.to }, t) : p; else if (t < 1) p = blend(starts[id] ??= startOf(id, p), p, t); }
+  return scene(p) + (p.front ? drawFront(p) : drawSide(p)) + (still || p.to || t > .8 ? arrow(p) : '');
 }
 function figure(id, flip, cls = '') {
   return `<svg class="fig ${cls}" viewBox="${cls === 'crop' && POSES[id].a === 180 && !POSES[id].prop ? '0 70 240 125' : '0 0 240 200'}" aria-hidden="true"${flip ? ' style="transform:scaleX(-1)"' : ''}><g data-fig="${id}">${inner(id)}</g></svg>`;
