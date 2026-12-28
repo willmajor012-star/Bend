@@ -61,7 +61,7 @@ const row = (s, extra = '') => `<a class="row" href="#stretch-${s.id}" style="te
 const head = (title, right = '') => `<div class="top"><button class="icon" data-act="back" aria-label="Back">${ic('back')}</button><span>${right}</span></div>${title ? `<h1>${title}</h1>` : ''}`;
 // Joins the routines made for that time of day, so the suggestion changes daily
 const MORNING_EVENING = { morning: ['whole-ten', 'move-well', 'stand-taller', 'upper-back'], evening: ['low-back', 'neck-to-tail', 'inner-thigh', 'deep-glutes'] };
-let filter = 'all', area = 'all', query = '', rq = '', kind = '', level = '', pos = '', kit = '', month = 0, draft = null, installEvt = null;
+let from = '', filter = 'all', area = 'all', query = '', rq = '', kind = '', level = '', pos = '', kit = '', month = 0, draft = null, installEvt = null;
 
 const V = {
   today() {
@@ -119,14 +119,14 @@ const V = {
     const mine = S.mine.includes(r), fav = S.favs.includes(id);
     return head('', `<button class="icon fav" data-act="fav" data-id="${id}" aria-pressed="${fav}" aria-label="Favourite">${ic('heart')}</button>`)
       + `<div class="stage tone ${r.tone}">${cover(r, 'crop')}</div><h1 style="margin-top:16px">${esc(r.name)}</h1><p class="soft">${esc(r.note)}. ${mins(r)}, ${parts(r).length} stretches.${needs(r)}</p>${S.gear || !parts(r).some(p => gear(p.s)) ? '' : '<p style="margin-top:8px"><a href="#gear">Tell Unfurl what you have</a> and it will swap what you can\'t do.</p>'}
-      <p style="margin:14px 0"><button class="btn" data-act="play" data-id="${id}">Start</button></p>
+      <p style="margin:14px 0"><button class="btn" data-act="play" data-id="${id}">Play the whole routine</button></p>${flows()}
       ${parts(r).map(p => row(p.s, `${amount(p.s, p.secs)}${p.was ? `. In place of ${p.was.name}` : ''}`)).join('')}
       <p style="margin-top:20px"><a class="btn alt" href="#build-${id}">${mine ? 'Edit this routine' : 'Make my own version'}</a>${mine ? `<button class="btn alt" data-act="del" data-id="${id}">Delete this routine</button>` : ''}</p>`;
   },
   stretch(id) {
     const s = byId[id]; if (!s) return V.stretches();
     return head('') + `<div class="stage tone leaf">${figure(id, 0, 'crop')}</div><h1 style="margin-top:16px">${s.name}</h1><p class="soft">${TYPES[s.type]}, ${LEVELS[s.level].toLowerCase()}. ${s.pos}. ${s.area.map(a => AREAS[a]).join(', ')}.${s.prop ? ` You need: ${s.prop.toLowerCase()}.` : ''}</p>${lacks(s) ? '<p>Your routines swap this one, because of <a href="#gear">the equipment you have</a>.</p>' : ''}
-      <ol>${s.do.map(d => `<li>${d}</li>`).join('')}</ol><p><b>How much:</b> ${amount(s, s.secs)}.</p><p><b>Where you feel it:</b> ${s.feel}.</p><p><b>Make it easier:</b> ${s.easy}</p><p style="margin-top:18px"><button class="btn" data-act="one" data-id="${id}">Do this one now</button><a class="btn alt" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent('how to ' + s.name + ' ' + TYPES[s.type] + ' exercise')}">Find a video on YouTube</a></p><h2>Does it suit you?</h2>${S.sore[id] ? `<p>You marked this as sore ${S.sore[id] === 1 ? 'once' : S.sore[id] + ' times'}.</p>` : ''}${suit(id)}`;
+      <ol>${s.do.map(d => `<li>${d}</li>`).join('')}</ol><p><b>How much:</b> ${amount(s, s.secs)}.</p><p><b>Where you feel it:</b> ${s.feel}.</p><p><b>Make it easier:</b> ${s.easy}</p><p style="margin-top:18px"><button class="btn" data-act="one" data-id="${id}">Do just this one</button>${from && find(from) ? `<button class="btn alt" data-act="play" data-id="${from}">Play all of ${esc(find(from).name)}</button>` : ''}<a class="btn alt" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent('how to ' + s.name + ' ' + TYPES[s.type] + ' exercise')}">Find a video on YouTube</a></p><h2>Does it suit you?</h2>${S.sore[id] ? `<p>You marked this as sore ${S.sore[id] === 1 ? 'once' : S.sore[id] + ' times'}.</p>` : ''}${suit(id)}`;
   },
   moves() {
     return head('My movements') + `<p class="soft">Mark anything you can't do or don't like. Every routine will use the alternative you choose.</p>`
@@ -171,6 +171,8 @@ function gcal() {
   const f = d => dayKey(d).replace(/-/g, '') + 'T' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0') + '00';
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('Time to stretch')}&dates=${f(a)}/${f(b)}&recur=${encodeURIComponent('RRULE:FREQ=DAILY')}`;
 }
+// Says that a routine runs by itself, or what is stopping it
+const flows = () => S.wait || S.tap ? `<p class="soft">You have asked it to wait for ${S.wait && S.tap ? 'your tap before each stretch and to let you count reps' : S.wait ? 'your tap before each stretch' : 'you to count reps'}.</p><p><button class="btn alt" data-act="nonstop">Run by itself instead</button></p>` : '<p class="soft">Runs by itself from one stretch to the next. Pause whenever you like.</p>';
 const gearCount = () => `${STRETCHES.filter(s => !gear(s)).length} of ${STRETCHES.length} movements work with what you have.`;
 function listStretches() {
   const q = query.trim().toLowerCase(), l = STRETCHES.filter(s => (area === 'all' || s.area.includes(area)) && (!kind || s.type === kind) && (!level || s.level === +level) && (!pos || s.pos === pos) && (!kit || (kit === 'none' ? !s.gear.length : kit === 'mine' ? !gear(s) : s.gear.includes(kit))) && (!q || [s.name, s.feel, s.pos, TYPES[s.type], ...s.area.map(a => AREAS[a])].join(' ').toLowerCase().includes(q)));
@@ -189,6 +191,7 @@ const TABS = [['today', 'Today', 'sun'], ['routines', 'Routines', 'list'], ['str
 function render(keep) {
   const m = location.hash.slice(1).match(/^(\w+)(?:-(.+))?$/) || [], name = V[m[1]] ? m[1] : 'today';
   if (name !== 'build') draft = null;
+  if (name === 'routine') from = m[2]; else if (name !== 'stretch') from = '';
   app.innerHTML = V[name](m[2]);
   const cur = { routine: 'routines', build: 'routines', plans: 'routines', plan: 'routines', stretch: 'stretches', moves: 'stretches', options: 'today', gear: 'today', mix: 'routines', check: 'progress' }[name] || name;
   $('#nav').innerHTML = TABS.map(([k, n, i]) => `<a href="#${k}" ${k === cur ? 'aria-current="page"' : ''}>${ic(i)}${n}</a>`).join('');
@@ -369,6 +372,7 @@ const A = {
     const r = { id: draft.id || 'my' + Date.now(), name: draft.name.trim() || 'My routine', note: 'Made by me', tone: 'leaf', items: draft.items }, i = S.mine.findIndex(x => x.id === r.id);
     i < 0 ? S.mine.push(r) : S.mine[i] = r; save(); draft = null; location.replace('#routine-' + r.id); toast('Saved.');
   },
+  nonstop: () => { S.wait = S.tap = false; save(); render(1); toast('Routines now run by themselves.'); },
   gearok: () => { S.gear ??= [...HOUSEHOLD]; mixer.r = null; save(); toast('Saved. Your routines are adjusted.'); A.back(); },
   install: async () => { const e = installEvt; installEvt = null; await e.prompt(); render(1); },
 };

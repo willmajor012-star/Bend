@@ -30,7 +30,7 @@ function mixView() {
     <div class="two"><div><label for="mix-pos">Where</label>${sel('pos', Object.entries(PLACES).map(([k, v]) => [k, v[0]]))}</div><div><label for="mix-level">Up to</label>${sel('level', Object.entries(LEVELS))}</div></div>
     <label class="sw">Include strength moves<input type="checkbox" id="mix-strong" data-mix="strong" ${mixer.strong ? 'checked' : ''}></label>
     <p class="soft" style="margin-top:12px">Uses only <a href="#gear">the equipment you have</a>.</p>
-    ${r.items.length ? `<h2>${mins(r)}, ${parts(r).length} movements</h2>${secsOf(r) < mixer.min * 60 - 90 ? '<p class="soft">That is as much as fits these choices. Add an area or a position for more.</p>' : ''}<p><button class="btn" data-act="mixgo">Start</button><button class="btn alt" data-act="mixnew">Give me a different one</button><button class="btn alt" data-act="mixsave">Save it to my routines</button></p>${parts(r).map(p => row(p.s, amount(p.s, p.secs))).join('')}` : '<p class="soft" style="margin-top:16px">Nothing fits all of those choices. Try another area or position.</p>'}`;
+    ${r.items.length ? `<h2>${mins(r)}, ${parts(r).length} movements</h2>${secsOf(r) < mixer.min * 60 - 90 ? '<p class="soft">That is as much as fits these choices. Add an area or a position for more.</p>' : ''}<p><button class="btn" data-act="mixgo">Play it all</button><button class="btn alt" data-act="mixnew">Give me a different one</button><button class="btn alt" data-act="mixsave">Save it to my routines</button></p>${parts(r).map(p => row(p.s, amount(p.s, p.secs))).join('')}` : '<p class="soft" style="margin-top:16px">Nothing fits all of those choices. Try another area or position.</p>'}`;
 }
 
 /* ---------- Flexibility checks ---------- */
