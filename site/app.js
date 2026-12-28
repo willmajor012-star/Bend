@@ -17,9 +17,11 @@ const all = () => [...ROUTINES, ...S.mine];
 const find = id => all().find(r => r.id === id);
 // Alternatives work the same area. If she can't do a stretch, leave out others that ask the same of the body.
 const asks = id => (ASKS[id] || '').split(' ').filter(Boolean);
+// Equipment not everyone has to hand: never chosen for her, only offered further down the list
+const gear = s => /roller|ball|step|table/i.test(s.prop || '');
 function options(s, used = [], strict = S.why[s.id] === 'cant') {
   const mine = asks(s.id), same = x => asks(x.id).some(a => mine.includes(a));
-  const score = x => (x.area[0] === s.area[0] ? 3 : 0) + x.area.filter(a => s.area.includes(a)).length + (x.pos === s.pos ? 1 : 0) - (same(x) ? 1 : 0);
+  const score = x => (x.area[0] === s.area[0] ? 3 : 0) + x.area.filter(a => s.area.includes(a)).length + (x.pos === s.pos ? 1 : 0) - (same(x) ? 1 : 0) - (gear(x) ? 3 : 0);
   return STRETCHES.filter(x => x.id !== s.id && !S.skip.includes(x.id) && !used.includes(x.id) && x.area.some(a => s.area.includes(a)) && !(strict && same(x))).sort((a, b) => score(b) - score(a));
 }
 function standIn(s, used) { const c = byId[S.alts[s.id]]; return c && !S.skip.includes(c.id) && !used.includes(c.id) ? c : options(s, used)[0]; }
@@ -32,6 +34,7 @@ function size(s, raw) { const t = Math.max(5, Math.round(raw * S.scale)); if (!s
 const amount = (s, raw) => { const z = size(s, raw); return (z.reps ? z.reps + ' reps' : z.secs + ' seconds') + (s.sides ? ' each side' : ''); };
 const secsOf = r => parts(r).reduce((t, p) => t + (size(p.s, p.secs).secs + S.gap) * (p.s.sides ? 2 : 1), 0);
 const plan = () => { const p = S.plan && PLANS.find(x => x.id === S.plan.id), r = p && find(p.days[S.plan.n]); return r ? { p, r, n: S.plan.n } : null; };
+const needs = r => { const l = [...new Set(parts(r).map(p => p.s.prop).filter(Boolean).map(x => x.toLowerCase()))]; return l.length ? ` You need: ${l.join(', ')}.` : ''; };
 const mins = r => Math.max(1, Math.round(secsOf(r) / 60)) + ' min';
 const days = () => new Set(S.log.map(l => l.d));
 function streak() { const k = days(); let d = new Date(), n = 0; if (!k.has(dayKey(d))) d = shift(d, -1); while (k.has(dayKey(d))) { n++; d = shift(d, -1); } return n; }
@@ -110,7 +113,7 @@ const V = {
     const r = find(id); if (!r) return V.routines();
     const mine = S.mine.includes(r), fav = S.favs.includes(id);
     return head('', `<button class="icon fav" data-act="fav" data-id="${id}" aria-pressed="${fav}" aria-label="Favourite">${ic('heart')}</button>`)
-      + `<div class="stage tone ${r.tone}">${cover(r, 'crop')}</div><h1 style="margin-top:16px">${esc(r.name)}</h1><p class="soft">${esc(r.note)}. ${mins(r)}, ${parts(r).length} stretches.</p>
+      + `<div class="stage tone ${r.tone}">${cover(r, 'crop')}</div><h1 style="margin-top:16px">${esc(r.name)}</h1><p class="soft">${esc(r.note)}. ${mins(r)}, ${parts(r).length} stretches.${needs(r)}</p>
       <p style="margin:14px 0"><button class="btn" data-act="play" data-id="${id}">Start</button></p>
       ${parts(r).map(p => row(p.s, `${amount(p.s, p.secs)}${p.was ? `. In place of ${p.was.name}` : ''}`)).join('')}
       <p style="margin-top:20px"><a class="btn alt" href="#build-${id}">${mine ? 'Edit this routine' : 'Make my own version'}</a>${mine ? `<button class="btn alt" data-act="del" data-id="${id}">Delete this routine</button>` : ''}</p>`;
@@ -300,7 +303,7 @@ function load(d) {
   if (!d || !Array.isArray(d.log) || !Array.isArray(d.mine) || !Array.isArray(d.favs)) return false;
   const base = fresh(), ok = r => /^my\d+$/.test(r.id) && Array.isArray(r.items) && r.items.every(i => /^\w+:\d+$/.test(i) && byId[i.split(':')[0]]);
       for (const k of Object.keys(base)) if (typeof d[k] === typeof base[k]) base[k] = d[k];
-      base.mine = d.mine.filter(ok).map(r => ({ id: r.id, name: String(r.name), note: 'Made by me', tone: 'leaf', items: r.items })); base.log = d.log.filter(l => /^\d{4}-\d\d-\d\d$/.test(l.d) && l.s >= 0).map(l => ({ d: l.d, n: String(l.n), s: +l.s, a: Object.fromEntries(Object.entries(l.a || {}).filter(([k, v]) => AREAS[k] && v >= 0).map(([k, v]) => [k, +v])) })); base.favs = d.favs.map(String); { const p = d.plan && PLANS.find(x => x.id === d.plan.id); base.plan = p && p.days[d.plan.n] ? { id: p.id, n: +d.plan.n } : null; } base.skip = base.skip.map(String).filter(x => byId[x]); base.why = Object.fromEntries(Object.entries(d.why || {}).filter(([k, v]) => byId[k] && ['cant', 'dislike'].includes(v))); base.alts = Object.fromEntries(Object.entries(d.alts || {}).filter(([k, v]) => byId[k] && byId[v])); 
+      base.mine = d.mine.filter(ok).map(r => ({ id: r.id, name: String(r.name), note: 'Made by me', tone: ['leaf', 'sun', 'sky', 'coral', 'plum'].includes(r.tone) ? r.tone : 'leaf', items: r.items })); base.log = d.log.filter(l => /^\d{4}-\d\d-\d\d$/.test(l.d) && l.s >= 0).map(l => ({ d: l.d, n: String(l.n), s: +l.s, a: Object.fromEntries(Object.entries(l.a || {}).filter(([k, v]) => AREAS[k] && v >= 0).map(([k, v]) => [k, +v])) })); base.favs = d.favs.map(String); { const p = d.plan && PLANS.find(x => x.id === d.plan.id); base.plan = p && p.days[d.plan.n] ? { id: p.id, n: +d.plan.n } : null; } base.skip = base.skip.map(String).filter(x => byId[x]); base.why = Object.fromEntries(Object.entries(d.why || {}).filter(([k, v]) => byId[k] && ['cant', 'dislike'].includes(v))); base.alts = Object.fromEntries(Object.entries(d.alts || {}).filter(([k, v]) => byId[k] && byId[v])); 
   const day = /^\d{4}-\d\d-\d\d$/, num = (o, ok) => Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => ok(k) && Number.isInteger(v) && v >= 0));
   const keys = CHECKS.flatMap(checkKeys); base.checks = base.checks.filter(c => day.test(c?.d)).map(c => ({ d: c.d, v: num(c.v, k => keys.includes(k)) })); base.sore = num(d.sore, k => byId[k]); base.got = base.got.filter(x => MILES.some(m => m[0] === x));
   base.days = base.days.filter(x => Number.isInteger(x) && x >= 0 && x < 7); if (!base.days.length) base.days = fresh().days; if (!SOUNDS[base.amb]) base.amb = 'off'; if (!/^\d\d:\d\d$/.test(base.remind)) base.remind = '20:00';

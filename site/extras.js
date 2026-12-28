@@ -6,7 +6,7 @@ const mixer = { min: 12, areas: [], pos: 'any', level: 3, strong: true, r: null 
 const PLACES = { any: ['Anywhere', null], bed: ['Lying down', ['Lying']], chair: ['Chair only', ['Chair']], up: ['No floor', ['Chair', 'Standing']] };
 function buildMix() {
   const place = PLACES[mixer.pos][1], shuffle = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
-  const ok = s => !S.skip.includes(s.id) && (S.sore[s.id] || 0) < 2 && s.level <= mixer.level && (!place || place.includes(s.pos)) && (mixer.strong || s.type !== 'strength') && s.id !== 'rest';
+  const ok = s => !S.skip.includes(s.id) && (S.sore[s.id] || 0) < 2 && s.level <= mixer.level && (!place || place.includes(s.pos)) && (mixer.strong || s.type !== 'strength') && s.id !== 'rest' && !gear(s);
   const pool = shuffle(STRETCHES.filter(ok)), bal = balance(), targets = mixer.areas.length ? shuffle(mixer.areas) : shuffle(Object.keys(AREAS)).sort((a, b) => bal[a] - bal[b]);
   const goal = mixer.min * 60, each = mixer.min < 8 ? 25 : mixer.min < 15 ? 32 : 42, end = mixer.min >= 15 && (!place || place.includes('Lying')) && !S.skip.includes('rest') ? ['rest:60'] : [];
   const cost = l => secsOf({ items: [...l, ...end] }); let l = [], quiet = 0;
