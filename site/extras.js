@@ -105,6 +105,7 @@ async function pushSave() {
   N.push = true; N.synced = dayKey(); keepN(); return true;
 }
 const pushSync = () => { if (N.push) pushSave().catch(() => { N.synced = ''; keepN(); }); };
+let pt; const pushSoon = () => { clearTimeout(pt); pt = setTimeout(pushSync, 1200); };
 async function pushOn() {
   if (!canPush()) return toast('This browser can\'t show reminders. Open Unfurl in Chrome.');
   if (await Notification.requestPermission() !== 'granted') return toast('Notifications are blocked. Allow them for Unfurl in your phone settings.');
@@ -154,9 +155,9 @@ const MORE = {
   feel: id => { const l = S.log.at(-1); l.f = id; if (id !== 'sore') { G.hurt.forEach(x => S.sore[x]--); G.hurt = []; } save(); $('#feel').outerHTML = feelBox(); },
   hurt: id => { const on = G.hurt.includes(id); S.sore[id] = Math.max(0, (S.sore[id] || 0) + (on ? -1 : 1)); G.hurt = on ? G.hurt.filter(x => x !== id) : [...G.hurt, id]; save(); $('#feel').outerHTML = feelBox(); },
   leave: id => { G.after = id; history.back(); },
-  day: (_, i) => { const d = +i; S.days = S.days.includes(d) ? S.days.filter(x => x !== d) : [...S.days, d]; if (!S.days.length) { S.days = [d]; toast('Keep at least one day, or turn reminders off.'); } save(); render(1); pushSync(); },
+  day: (_, i) => { const d = +i; S.days = S.days.includes(d) ? S.days.filter(x => x !== d) : [...S.days, d]; if (!S.days.length) { S.days = [d]; toast('Keep at least one day, or turn reminders off.'); } save(); render(1); pushSoon(); },
   pushon: pushOn, pushoff: pushOff, pushtest: pushTest, bkon: backupOn, bkoff: backupOff, bkget: () => backupGet($('#getcode').value), hidesetup: () => { N.hide = true; keepN(); render(1); },
   copycode: async () => { try { await navigator.clipboard.writeText(N.code); toast('Copied.'); } catch { toast('Press and hold the code to copy it.'); } },
 };
 document.addEventListener('visibilitychange', () => { if (document.hidden && N.dirty) backup(); });
-addEventListener('online', () => { if (N.dirty) backup(); });
+addEventListener('online', () => { if (N.dirty) backup(); if (N.push && !N.synced) pushSync(); });

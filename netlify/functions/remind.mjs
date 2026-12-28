@@ -7,9 +7,11 @@ export function localNow(tz, at = new Date()) {
   const day = `${p.year}-${p.month}-${p.day}`;
   return { day, week: new Date(day + 'T12:00Z').getUTCDay(), mins: +p.hour * 60 + +p.minute };
 }
-export function due(r, at) {
-  const n = localNow(r.tz, at), [h, m] = r.time.split(':').map(Number), late = n.mins - (h * 60 + m);
-  return late >= 0 && late < 60 && r.days.includes(n.week) && r.done !== n.day && r.sent !== n.day ? n.day : '';
+export function due(r, at = new Date()) {
+  // Step back to the minute the reminder was due, so one set just before midnight still belongs to its own day.
+  const [h, m] = r.time.split(':').map(Number), now = localNow(r.tz, at), late = (now.mins - (h * 60 + m) + 1440) % 1440;
+  if (late >= 60) return '';
+  const n = localNow(r.tz, new Date(+at - late * 6e4)); return r.days.includes(n.week) && !(r.done >= n.day) && !(r.sent >= n.day) ? n.day : '';
 }
 export default async () => {
   const store = getStore({ name: 'reminders', consistency: 'strong' }), { blobs } = await store.list();

@@ -52,12 +52,14 @@ const cover = (r, c) => figure(parts(r)[Math.min(2, parts(r).length - 1)]?.s.id 
 const tile = r => `<a class="tile tone ${r.tone}" href="#routine-${r.id}" style="text-decoration:none">${cover(r)}<b>${esc(r.name)}</b><span>${mins(r)}</span></a>`;
 const row = (s, extra = '') => `<a class="row" href="#stretch-${s.id}" style="text-decoration:none;color:inherit">${figure(s.id)}<div><b>${s.name}</b><span>${extra ||  s.area.map(a => AREAS[a]).join(', ')}</span></div></a>`;
 const head = (title, right = '') => `<div class="top"><button class="icon" data-act="back" aria-label="Back">${ic('back')}</button><span>${right}</span></div>${title ? `<h1>${title}</h1>` : ''}`;
+// Joins the routines made for that time of day, so the suggestion changes daily
+const MORNING_EVENING = { morning: ['whole-ten', 'move-well', 'stand-taller', 'upper-back'], evening: ['low-back', 'neck-to-tail', 'inner-thigh', 'deep-glutes'] };
 let filter = 'all', area = 'all', query = '', rq = '', kind = '', level = '', pos = '', month = 0, draft = null, installEvt = null;
 
 const V = {
   today() {
     const h = new Date().getHours(), when = h < 11 && h >= 4 ? 'morning' : h >= 19 || h < 4 ? 'evening' : 'day';
-    const n = Math.floor(Date.now() / 864e5), pool = ROUTINES.filter(r => !r.gentle && (when === 'day' ? !r.when && r.group !== 'Sport and exercise' && r.group !== 'Everyday life' && secsOf(r) < 900 : r.when === when));
+    const n = Math.floor(Date.now() / 864e5), pool = ROUTINES.filter(r => !r.gentle && (when === 'day' ? !r.when && r.group !== 'Sport and exercise' && r.group !== 'Everyday life' && secsOf(r) < 900 : r.when === when || MORNING_EVENING[when].includes(r.id)));
     const pl = plan(), pick = pl ? pl.r : pool[n % pool.length], low = least();
     const hi = when === 'morning' ? 'Good morning' : when === 'evening' ? 'Good evening' : 'Hello', w = weekCount(), left = S.goal - w;
     const soft = ROUTINES.filter(r => r.gentle && r.when === when), easy = soft[n % soft.length], favs = all().filter(r => S.favs.includes(r.id) && r !== pick), more = (favs.length ? favs : ROUTINES.filter(r => ['whole-ten', 'low-back', 'move-well', 'stand-taller', 'hips-easy', 'long-legs'].includes(r.id) && r !== pick)).slice(0, 4);
@@ -186,8 +188,15 @@ function chime(f, len = .5, vol = .22) {
   o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + len);
 }
 const buzz = p => { if (S.buzz) try { navigator.vibrate?.(p); } catch { } };
-function say(t) { if (!S.voice || !window.speechSynthesis) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.rate = .92; speechSynthesis.speak(u); }
-async function wake(on) { try { if (on && !lock) { lock = await navigator.wakeLock?.request('screen'); lock?.addEventListener('release', () => lock = null); } else if (!on && lock) { await lock.release(); lock = null; } } catch { lock = null; } }
+function say(t, count) { if (!S.voice || !S.sound || count && window.speechSynthesis?.speaking || !window.speechSynthesis) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.rate = .92; speechSynthesis.speak(u); }
+let awake = false, asking = false;
+async function wake(on) {
+  awake = on; if (asking) return;
+  if (!on) { const l = lock; lock = null; l?.release().catch(() => { }); return; }
+  if (lock) return; asking = true;
+  try { const l = await navigator.wakeLock?.request('screen'); if (l) { lock = l; l.addEventListener('release', () => { if (lock === l) lock = null; }); } } catch { }
+  asking = false; if (!awake) wake(false);
+}
 const still = matchMedia('(prefers-reduced-motion:reduce)');
 const steps = (s, raw) => (s.sides ? [1, 2] : [0]).map(side => ({ s, side, raw, ...size(s, raw) }));
 const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -245,10 +254,10 @@ function loop() {
   const p = G.steps[G.i], ready = G.phase === 'ready', g = $('#player [data-fig]');
   G.t += dt; if (g) animate(g, G.t, p.s.tempo || 6);
   if (ready) { if (S.wait) return; G.left -= dt; return G.left > 0 ? paint() : hold(); }
-  G.left -= dt; G.done += dt; p.s.area.forEach(a => G.areas[a] = (G.areas[a] || 0) + dt / p.s.area.length);
+  G.left -= dt; if (G.t < p.secs * 3) G.done += dt; p.s.area.forEach(a => G.areas[a] = (G.areas[a] || 0) + dt / p.s.area.length);
   if (myCount(p)) return paint();
   const c = p.reps ? Math.floor(G.t / p.s.tempo) + 1 : Math.ceil(G.left);
-  if (c !== G.tick) { G.tick = c; if (p.reps) { if (c <= p.reps) { if (c > 1) chime(500, .15, .14); say(String(c)); } } else if (c <= 3 && c > 0) chime(440, .15); }
+  if (c !== G.tick) { G.tick = c; if (p.reps) { if (c <= p.reps) { if (c > 1) chime(500, .15, .14); say(String(c), true); } } else if (c <= 3 && c > 0) chime(440, .15); }
   if (!p.reps && !G.half && p.secs >= 40 && G.t > p.secs / 2) { G.half = true; chime(587, .4, .1); }
   if (G.left > 0) paint(); else ended();
 }
@@ -259,7 +268,7 @@ function go(d) {
   G.i = Math.max(0, G.i + d); G.paused = false; ambLevel(true); wake(true); begin();
 }
 function pause(v) {
-  G.paused = v; G.last = performance.now(); if (v) window.speechSynthesis?.cancel(); wake(!v); ambLevel(!v); player.classList.toggle('paused', v);
+  G.paused = v; G.last = performance.now(); if (v) window.speechSynthesis?.cancel(); wake(!v); if (!v) ctx?.resume(); ambLevel(!v); player.classList.toggle('paused', v);
   const b = $('#player .main'); if (b) { b.innerHTML = ic(v ? 'play' : 'pause'); b.setAttribute('aria-label', v ? 'Start' : 'Pause'); }
 }
 function record() {
@@ -269,14 +278,19 @@ function record() {
 function stop() { clearInterval(G.timer); ambStop(); wake(false); window.speechSynthesis?.cancel(); }
 function finish() {
   stop(); G.over = true; const logged = record(), st = streak(); let extra = '';
-  const pl = plan(); if (logged && pl && pl.r.id === G.r.id) { S.plan.n++; extra = S.plan.n >= pl.p.days.length ? ` That completes ${pl.p.name}.` : ` Session ${S.plan.n} of ${pl.p.days.length} done in ${pl.p.name}.`; if (S.plan.n >= pl.p.days.length) { S.plan = null; S.plansDone++; } save(); }
+  const pl = plan(); if (logged && pl && pl.r.id === G.r.id && G.done < G.steps.reduce((t, x) => t + x.secs, 0) / 2) extra = ` You skipped over half, so ${pl.p.name} stays on this session.`;
+  else if (logged && pl && pl.r.id === G.r.id) { S.plan.n++; extra = S.plan.n >= pl.p.days.length ? ` That completes ${pl.p.name}.` : ` Session ${S.plan.n} of ${pl.p.days.length} done in ${pl.p.name}.`; if (S.plan.n >= pl.p.days.length) { S.plan = null; S.plansDone++; } save(); }
   const won = logged ? newMiles() : []; if (won.length) extra += ` New milestone${won.length > 1 ? 's' : ''}: ${won.join(', ')}.`;
   if (logged) { pushSync(); backup(); }
   chime(523, 1); setTimeout(() => chime(784, 1.2), 200); player.className = G.r.tone;
   player.innerHTML = `<div class="pl" style="justify-content:center"><div class="pic" style="flex:0 1 auto">${figure('standreach')}</div><h1>${logged ? 'Nicely done' : 'All finished'}</h1><p style="text-align:center;font-size:19px;margin-bottom:26px">${logged ? `${Math.max(1, Math.round(G.done / 60))} min of movement. ${st > 1 ? st + ' days in a row.' : 'Today is on the calendar.'}${extra}` : 'You skipped most of that one, so it was not counted.'}</p>${logged ? feelBox() : ''}<button class="btn" style="background:#17301f;color:#fff" data-act="quit">Done</button>${logged && navigator.share ? '<button class="btn alt dark" data-act="share">Tell someone</button>' : ''}</div>`;
 }
-function close() { if (!G) return; if (!G.over) { stop(); if (record()) { newMiles(); pushSync(); backup(); toast('Saved what you did.'); } } const after = G.after; G = null; player.hidden = true; player.innerHTML = ''; document.body.style.overflow = ''; render(); if (after) setTimeout(() => location.hash = after); }
-addEventListener('popstate', () => { if (G) close(); });
+function close() { if (!G) return; if (!G.over) { stop(); if (record()) { newMiles(); pushSync(); backup(); toast('Saved what you did.'); } } const after = G.after; G = null; player.hidden = true; player.innerHTML = ''; document.body.style.overflow = ''; render(); if (after) setTimeout(() => location.hash = after); if (fresher) refresh(); }
+// The phone's Back button first closes a sheet, then pauses, then ends the session.
+addEventListener('popstate', () => {
+  if (!G) return; if (G.quit || G.over || G.paused && !G.sheet) return close();
+  history.pushState({ play: 1 }, ''); if (G.sheet) A.keep(); else { pause(true); toast('Paused. Go back again to end the session.'); }
+});
 document.addEventListener('visibilitychange', () => { if (document.hidden && G && !G.over && !G.paused) pause(true); });
 // Moving pictures on the stretch pages
 setInterval(() => { if (!G && !document.hidden) { const g = $('.stage [data-fig]'); if (g) animate(g, performance.now() / 1000, byId[g.dataset.fig]?.tempo || 6); } }, 60);
@@ -302,8 +316,8 @@ const A = {
   month: (_, i) => { month = Math.min(0, month + +i); render(1); },
   redo: () => { G.paused = false; ambLevel(true); wake(true); begin(true); }, again: () => start(G.r),
   more: () => { const p = G.steps[G.i], x = p.reps ? 2 * p.s.tempo : 10; if (p.reps) p.reps += 2; p.secs += x; if (G.phase === 'hold') G.left += x; paint(); },
-  rep: () => { const p = G.steps[G.i]; if (G.phase !== 'hold' || G.paused) return; G.count++; buzz(30); say(String(G.count)); paint(); if (G.count >= p.reps) ended(); },
-  how: () => { const s = G.steps[G.i].s; pause(true); player.innerHTML = `<div class="pl"><h1 style="margin-top:20px">${s.name}</h1><div class="pic" style="flex:0 1 auto">${figure(s.id)}</div><ol>${s.do.map(d => `<li>${d}</li>`).join('')}</ol><p><b>Where you feel it:</b> ${s.feel}.</p><p style="margin-bottom:20px"><b>Make it easier:</b> ${s.easy}</p><button class="btn" style="background:#17301f;color:#fff" data-act="keep">Carry on</button></div>`; },
+  rep: () => { const p = G.steps[G.i]; if (G.phase !== 'hold' || G.paused) return; G.count++; buzz(30); say(String(G.count), true); paint(); if (G.count >= p.reps) ended(); },
+  how: () => { const s = G.steps[G.i].s; pause(true); G.sheet = true; player.innerHTML = `<div class="pl"><h1 style="margin-top:20px">${s.name}</h1><div class="pic" style="flex:0 1 auto">${figure(s.id)}</div><ol>${s.do.map(d => `<li>${d}</li>`).join('')}</ol><p><b>Where you feel it:</b> ${s.feel}.</p><p style="margin-bottom:20px"><b>Make it easier:</b> ${s.easy}</p><button class="btn" style="background:#17301f;color:#fff" data-act="keep">Carry on</button></div>`; },
   suit: (id, w) => {
     S.skip = S.skip.filter(x => x !== id); delete S.why[id]; delete S.sore[id];
     if (w === 'ok') delete S.alts[id]; else { S.skip.push(id); S.why[id] = w; if (!options(byId[id]).some(x => x.id === S.alts[id])) delete S.alts[id]; }
@@ -312,18 +326,18 @@ const A = {
   alt: (id, from) => { S.alts[from] = id; save(); render(1); },
   swap: () => {
     const o = G.steps[G.i], l = options(o.s, G.steps.map(x => x.s.id)).slice(0, 4); if (!l.length) return toast('No similar stretch left to swap in.');
-    pause(true);
+    pause(true); G.sheet = true;
     player.innerHTML = `<div class="pl"><h1 style="margin-top:20px">Instead of ${o.s.name}</h1><p style="text-align:center;margin-bottom:14px">Tap one to switch to it.</p>${pickRow(l, 'pick', o.s.id)}<label class="sw" style="border:0;margin:10px 0">Do this every time<input type="checkbox" id="always"></label><button class="btn alt dark" data-act="keep">Keep ${o.s.name}</button></div>`;
   },
-  keep: () => { G.paused = false; ambLevel(true); G.last = performance.now(); wake(true); draw(); },
+  keep: () => { G.sheet = G.paused = false; ctx?.resume(); ambLevel(true); G.last = performance.now(); wake(true); draw(); },
   pick: (id, from) => {
     if ($('#always').checked) { if (!S.skip.includes(from)) S.skip.push(from); S.why[from] ??= 'dislike'; S.alts[from] = id; save(); }
     const o = G.steps[G.i], s = byId[id], a = G.i - (o.side === 2 ? 1 : 0);
-    G.steps.splice(a, o.side ? 2 : 1, ...steps(s, o.raw)); G.i = a; G.paused = false; ambLevel(true); wake(true); begin();
+    G.steps.splice(a, o.side ? 2 : 1, ...steps(s, o.raw)); G.i = a; G.sheet = G.paused = false; ambLevel(true); wake(true); begin();
   },
   share: () => navigator.share({ text: `I just did my stretches: ${G.r.name}, ${Math.max(1, Math.round(G.done / 60))} min.` }).catch(() => { }),
-  quit: () => history.back(), pause: () => G.phase === 'ready' && S.wait && !G.paused ? hold() : pause(!G.paused), skip: () => go(1), prev: () => go(-1),
-  mute: () => { S.sound = !S.sound; save(); ambLevel(!G.paused); player.querySelector('[data-act=mute]').style.opacity = S.sound ? 1 : .4; },
+  quit: () => { G.quit = true; history.back(); }, pause: () => G.phase === 'ready' && S.wait && !G.paused ? hold() : pause(!G.paused), skip: () => go(1), prev: () => go(-1),
+  mute: () => { S.sound = !S.sound; save(); ambLevel(!G.paused); if (!S.sound) window.speechSynthesis?.cancel(); player.querySelector('[data-act=mute]').style.opacity = S.sound ? 1 : .4; },
   fav: id => { S.favs = S.favs.includes(id) ? S.favs.filter(x => x !== id) : [...S.favs, id]; save(); render(1); },
   filter: id => { filter = id; render(1); }, area: id => { area = id; render(1); },
   del: id => { const i = S.mine.findIndex(r => r.id === id), r = S.mine[i], b = document.querySelector('[data-act=del]'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete ' + r.name; return; } S.mine.splice(i, 1); S.favs = S.favs.filter(x => x !== id); save(); location.replace('#routines'); toast('Deleted.'); },
@@ -346,14 +360,20 @@ document.addEventListener('input', e => {
   if (t.dataset.pick) { if (t.id === 'kind') kind = t.value; if (t.id === 'level') level = t.value; if (t.id === 'pos') pos = t.value; $('#list').innerHTML = listStretches(); }
   if (t.id === 'bn') draft.name = t.value;
   if (t.id === 'addsel' && t.value) { draft.items.push(`${t.value}:${byId[t.value].secs}`); render(1); $('#addsel').focus(); }
-  if (t.dataset.set) { const k = t.dataset.set; S[k] = t.type === 'checkbox' ? t.checked : typeof S[k] === 'number' ? +t.value : t.value; save(); if (k === 'remind') { if ($('#gcal')) $('#gcal').href = gcal(); if (t.value) pushSync(); } if (k === 'amb') { try { ctx ??= new AudioContext(); ctx.resume(); ambStart(); setTimeout(() => { if (!G) ambStop(); }, 6000); } catch { } } }
+  if (t.dataset.set) { const k = t.dataset.set; if (k === 'remind' && !t.value) return; S[k] = t.type === 'checkbox' ? t.checked : typeof S[k] === 'number' ? +t.value : t.value; save(); if (k === 'remind') { if ($('#gcal')) $('#gcal').href = gcal(); pushSoon(); } if (k === 'amb') { try { ctx ??= new AudioContext(); ctx.resume(); ambStart(); setTimeout(() => { if (!G) ambStop(); }, 6000); } catch { } } }
   if (t.dataset.mix) { const k = t.dataset.mix; mixer[k] = t.type === 'checkbox' ? t.checked : k === 'pos' ? t.value : +t.value; if (k === 'min') $('#minout').textContent = mixer.min + ' minutes'; else { mixer.r = null; render(1); } }
 });
 document.addEventListener('change', e => { if (e.target.id === 'mix-min') { mixer.r = null; render(1); } });
-addEventListener('hashchange', () => { if (!G) render(); });
+addEventListener('hashchange', () => { if (G) return; if (fresher) refresh(); render(); });
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (!G && !location.hash.slice(1).startsWith('build')) render(1); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !G && /^#?(today|progress)?$/.test(location.hash)) render(1); });
 render();
 if (N.push && N.synced !== dayKey()) pushSync(); if (N.dirty) backup();
 navigator.storage?.persist?.().catch(() => { });
-if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker?.register('sw.js').catch(() => { });
+// A new version loads itself, but never in the middle of a session or while she is typing.
+let fresher = false;
+const refresh = () => { if (G || /^#(build|check|mix|options)/.test(location.hash)) fresher = true; else location.reload(); };
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) refresh(); });
+  navigator.serviceWorker.register('sw.js').then(reg => document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => { }); })).catch(() => { });
+}
