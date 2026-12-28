@@ -1,6 +1,6 @@
 // Keeps a complete copy on the phone, so it opens at once and works offline.
 // Change the number whenever anything in the app changes: that is what tells phones to fetch the new version.
-const C = 'unfurl-6', F = ['./', 'index.html', 'style.css', 'figures.js', 'data.js', 'extras.js', 'app.js', 'font.woff2', 'manifest.webmanifest', 'logo-192.png', 'logo-512.png'];
+const C = 'unfurl-7', F = ['./', 'index.html', 'style.css', 'figures.js', 'data.js', 'extras.js', 'app.js', 'font.woff2', 'manifest.webmanifest', 'logo-192.png', 'logo-512.png'];
 addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(F.map(f => new Request(f, { cache: 'reload' })))).then(() => skipWaiting())));
 addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('unfurl-') && x !== C).map(x => caches.delete(x)))).then(() => clients.claim())));
 addEventListener('fetch', e => {
